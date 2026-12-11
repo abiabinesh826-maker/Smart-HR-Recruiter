@@ -19,7 +19,17 @@ const DEFAULT_USERS = [
   {
     id: 'usr-admin-1',
     name: 'Karthik Raja',
-    email: 'karthik Raja@gmail.com',
+    email: 'admin@smarthr.io',
+    passwordHash: hashPassword('admin123'),
+    role: 'admin',
+    title: 'Lead Talent Partner & Admin',
+    avatar: 'K',
+    createdAt: new Date().toISOString()
+  },
+  {
+    id: 'usr-admin-2',
+    name: 'Karthik Raja',
+    email: 'karthik.raja@gmail.com',
     passwordHash: hashPassword('admin123'),
     role: 'admin',
     title: 'Lead Talent Partner & Admin',
@@ -28,6 +38,16 @@ const DEFAULT_USERS = [
   },
   {
     id: 'usr-candidate-1',
+    name: 'Priya Dharshini',
+    email: 'user@smarthr.io',
+    passwordHash: hashPassword('user123'),
+    role: 'user',
+    title: 'Senior Full Stack Candidate',
+    avatar: 'P',
+    createdAt: new Date().toISOString()
+  },
+  {
+    id: 'usr-candidate-2',
     name: 'Priya Dharshini',
     email: 'priya.dharshini@gmail.com',
     passwordHash: hashPassword('user123'),
