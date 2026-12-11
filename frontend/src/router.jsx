@@ -79,5 +79,21 @@ export function Link({ to, children, className, onClick, ...props }) {
   );
 }
 
+export function NavLink({ to, children, className = '', activeClassName = 'active', ...props }) {
+  const { pathname } = useLocation();
+  const isActive = pathname === to;
+
+  return (
+    <Link
+      to={to}
+      className={`${className}${isActive ? ` ${activeClassName}` : ''}`.trim()}
+      aria-current={isActive ? 'page' : undefined}
+      {...props}
+    >
+      {children}
+    </Link>
+  );
+}
+
 export default Router;
 

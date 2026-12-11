@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { useNavigate } from '../router';
-import { IconAiMaskLogo, IconSparkles, IconArrowRight } from './icons';
+import { IconAiMaskLogo, IconArrowRight } from './icons';
 import { authService } from '../utils/authService';
 
 // Static list of open roles shown on the landing page

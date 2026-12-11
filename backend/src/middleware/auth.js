@@ -35,11 +35,21 @@ export function checkToken(req, res, next) {
     if (!user) {
       return res.status(401).json({ error: 'Invalid session. Please login again.' });
     }
+    // Admin/recruiter account "candidate view"-ku switch panna, token-la role = 'user'.
+    // Munnadi DB role (admin) mattum use pannathaala candidate APIs 403 kudutthuchu.
+    // Ippo: admin -> user (downgrade) mattum allow. User -> admin upgrade ippodhum DB role-ai vachu mattum.
+    const dbRole = String(user.role || '').toLowerCase();
+    const tokenRole = String(payload.role || '').toLowerCase();
+    const dbIsStaff = dbRole === 'admin' || dbRole === 'recruiter';
+    const effectiveRole = dbIsStaff && (tokenRole === 'user' || tokenRole === 'candidate')
+      ? 'user'
+      : user.role;
+
     req.user = {
       id: user.id,
       email: user.email,
       name: user.name,
-      role: user.role
+      role: effectiveRole
     };
     next();
   } catch (err) {

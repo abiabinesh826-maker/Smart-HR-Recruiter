@@ -51,7 +51,7 @@ export default function PipelineView({
       const list = Array.isArray(data.candidates) ? data.candidates : [];
       setCandidates(list);
       localStorage.setItem('smarthr_candidates', JSON.stringify(list));
-    } catch (err) {
+    } catch {
       setError('Could not connect to server. Showing saved candidates.');
       // fallback to localStorage or mock candidates
       const saved = localStorage.getItem('smarthr_candidates');
@@ -102,7 +102,7 @@ export default function PipelineView({
       if (onUpdateCandidateStage) {
         onUpdateCandidateStage(candidateId, newStage);
       }
-    } catch (err) {
+    } catch {
       setError('Could not update stage on server. Updated locally.');
       // local fallback update
       setCandidates(prev => {

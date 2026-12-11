@@ -1,8 +1,18 @@
 import path from 'path';
+import dotenv from 'dotenv';
 import { fileURLToPath } from 'url';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
+
+// .env MUDHALIL load aaganum (CONFIG padikkum munnadi), illa na JWT_SECRET .env-la irundhalum ignore aagum
+dotenv.config({ path: path.join(__dirname, '..', '.env') });   // backend/.env
+dotenv.config({ path: path.join(__dirname, '.env') });         // backend/src/.env
+dotenv.config();                                               // current folder .env
+
+if (!process.env.JWT_SECRET) {
+  console.warn('[config] JWT_SECRET .env-la illa. Default dev secret use aaguthu. Production-ku .env-la JWT_SECRET kandippa set pannunga.');
+}
 
 export const CONFIG = {
   PORT: process.env.PORT || 8000,

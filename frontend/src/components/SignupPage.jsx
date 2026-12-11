@@ -47,45 +47,81 @@ export default function SignupPage() {
 
         <form onSubmit={handleSignup} className="auth-form">
           <div className="auth-field">
-            <label className="auth-label">Full Name</label>
-            <input type="text" required className="auth-input-pill" placeholder="Your full name"
-              value={name} onChange={e => setName(e.target.value)} autoComplete="name"/>
+            <label className="auth-label">Name</label>
+            <input
+              type="text"
+              required
+              className="auth-input-pill"
+              placeholder="Your full name"
+              value={name}
+              onChange={e => setName(e.target.value)}
+              autoComplete="name"
+            />
           </div>
+
           <div className="auth-field">
             <label className="auth-label">Email</label>
-            <input type="email" required className="auth-input-pill" placeholder="Your email address"
-              value={email} onChange={e => setEmail(e.target.value)} autoComplete="email"/>
+            <input
+              type="email"
+              required
+              className="auth-input-pill"
+              placeholder="Your email address"
+              value={email}
+              onChange={e => setEmail(e.target.value)}
+              autoComplete="email"
+            />
           </div>
+
           <div className="auth-field">
             <label className="auth-label">Password</label>
             <div className="auth-input-wrap">
-              <input type={showPw ? 'text' : 'password'} required className="auth-input-pill"
+              <input
+                type={showPw ? 'text' : 'password'}
+                required
+                className="auth-input-pill"
                 placeholder="Min. 6 characters"
-                value={password} onChange={e => setPw(e.target.value)} autoComplete="new-password"/>
+                value={password}
+                onChange={e => setPw(e.target.value)}
+                autoComplete="new-password"
+              />
               <button type="button" className="auth-pw-toggle" onClick={() => setShowPw(!showPw)}>
                 {showPw ? <IconEyeOff size={17}/> : <IconEye size={17}/>}
               </button>
             </div>
           </div>
+
           <div className="auth-field">
             <label className="auth-label">Confirm Password</label>
             <div className="auth-input-wrap">
-              <input type={showCPw ? 'text' : 'password'} required className="auth-input-pill"
+              <input
+                type={showCPw ? 'text' : 'password'}
+                required
+                className="auth-input-pill"
                 placeholder="Re-enter password"
-                value={confirm} onChange={e => setConfirm(e.target.value)} autoComplete="new-password"/>
+                value={confirm}
+                onChange={e => setConfirm(e.target.value)}
+                autoComplete="new-password"
+              />
               <button type="button" className="auth-pw-toggle" onClick={() => setShowCPw(!showCPw)}>
                 {showCPw ? <IconEyeOff size={17}/> : <IconEye size={17}/>}
               </button>
             </div>
           </div>
 
-          <button type="submit" className="auth-btn-blue-pill" disabled={loading}>
-            {loading ? 'Creating Account...' : 'Sign Up'}
-          </button>
+          <div className="auth-login-actions">
+            <button type="submit" className="auth-btn-blue-pill" disabled={loading}>
+              {loading ? 'Creating Account...' : 'Sign Up'}
+            </button>
+            <button type="button" className="auth-btn-cancel" onClick={() => navigate('/')}>
+              Cancel
+            </button>
+          </div>
 
           <div className="auth-bottom-link">
-            <span className="auth-link-muted">Already have an account? </span>
-            <span className="auth-link-accent" onClick={() => navigate('/login')}>Log In</span>
+            <span className="auth-link-muted">Already Registered? </span>
+            <span className="auth-link-accent" onClick={() => navigate('/login')}>
+              Login
+            </span>
           </div>
         </form>
       </div>

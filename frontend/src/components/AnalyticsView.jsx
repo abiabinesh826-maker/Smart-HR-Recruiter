@@ -1,12 +1,10 @@
 import React, { useState, useEffect } from 'react';
-import { IconTrendingUp, IconAward, IconUsers, IconBriefcase, IconClock } from './icons';
+import { IconTrendingUp, IconAward, IconUsers, IconClock } from './icons';
 import { apiFetch } from '../utils/api';
 
 export default function AnalyticsView({ candidates = [], jobs = [] }) {
   const [analyticsData, setAnalyticsData] = useState(null);
-  const [loading, setLoading] = useState(true);
 
- 
   useEffect(() => {
     async function loadAnalytics() {
       try {
@@ -15,10 +13,8 @@ export default function AnalyticsView({ candidates = [], jobs = [] }) {
           const data = await res.json();
           setAnalyticsData(data);
         }
-      } catch (err) {
+      } catch {
         console.log('Backend analytics offline, using local data');
-      } finally {
-        setLoading(false);
       }
     }
     loadAnalytics();

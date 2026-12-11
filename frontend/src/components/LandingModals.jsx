@@ -107,32 +107,52 @@ export default function LandingModals({ type, onClose }) {
         <div className="modal-body">
           <p className="modal-lead">{content.lead}</p>
           {type === 'Contact' ? (
-            submitted ? (
-              <div className="contact-success-state">
-                <IconCheckCircle size={32} />
-                <h3>Thanks for reaching out</h3>
-                <p>This demo form does not send messages yet.</p>
+            <>
+              <div className="contact-details-card">
+                <div className="contact-detail-row">
+                  <span>HR Department</span>
+                  <strong>SmartHR Talent &amp; HR Desk</strong>
+                </div>
+                <div className="contact-detail-row">
+                  <span>HR Email</span>
+                  <strong>abiabinesh@gmail.com</strong>
+                </div>
+                <div className="contact-detail-row">
+                  <span>HR Phone</span>
+                  <strong>+91 98765 43210</strong>
+                </div>
+                <div className="contact-detail-row">
+                  <span>Office &amp; Hours</span>
+                  <strong>Chennai, India · Mon-Fri 9 AM - 6 PM</strong>
+                </div>
               </div>
-            ) : (
-              <form className="ai-jd-inputs" onSubmit={handleSubmit}>
-                <div className="form-group">
-                  <label htmlFor="contact-name">Name</label>
-                  <input id="contact-name" name="name" autoComplete="name" required />
+              {submitted ? (
+                <div className="contact-success-state">
+                  <IconCheckCircle size={32} />
+                  <h3>Thanks for reaching out</h3>
+                  <p>Our HR team will get back to you soon.</p>
                 </div>
-                <div className="form-group">
-                  <label htmlFor="contact-email">Email</label>
-                  <input id="contact-email" name="email" type="email" autoComplete="email" required />
-                </div>
-                <div className="form-group">
-                  <label htmlFor="contact-message">Message</label>
-                  <textarea id="contact-message" name="message" rows="4" required />
-                </div>
-                <div className="modal-footer">
-                  <button className="btn-secondary" type="button" onClick={onClose}>Cancel</button>
-                  <button className="btn-primary" type="submit">Send message</button>
-                </div>
-              </form>
-            )
+              ) : (
+                <form className="ai-jd-inputs" onSubmit={handleSubmit}>
+                  <div className="form-group">
+                    <label htmlFor="contact-name">Name</label>
+                    <input id="contact-name" name="name" autoComplete="name" required />
+                  </div>
+                  <div className="form-group">
+                    <label htmlFor="contact-email">Email</label>
+                    <input id="contact-email" name="email" type="email" autoComplete="email" required />
+                  </div>
+                  <div className="form-group">
+                    <label htmlFor="contact-message">Message</label>
+                    <textarea id="contact-message" name="message" rows="4" required />
+                  </div>
+                  <div className="modal-footer">
+                    <button className="btn-secondary" type="button" onClick={onClose}>Cancel</button>
+                    <button className="btn-primary" type="submit">Send message</button>
+                  </div>
+                </form>
+              )}
+            </>
           ) : content.body}
         </div>
       </section>

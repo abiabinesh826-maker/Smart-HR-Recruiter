@@ -94,7 +94,8 @@ function generateMockJwt(user) {
 
 // Return separate storage keys for admin and candidate
 function getRoleKeys(role) {
-  const isAdmin = role === 'admin' || role === 'recruiter';
+  const normalizedRole = String(role || '').toLowerCase();
+  const isAdmin = normalizedRole === 'admin' || normalizedRole === 'recruiter';
   return isAdmin
     ? { tokenKey: 'smarthr_admin_token', userKey: 'smarthr_admin_user' }
     : { tokenKey: 'smarthr_candidate_token', userKey: 'smarthr_candidate_user' };
@@ -102,13 +103,13 @@ function getRoleKeys(role) {
 
 // Guess role from explicit argument, verify-role tab state, or URL path
 function resolveRole(role) {
-  if (role) return role;
+  if (role) return String(role).toLowerCase();
   if (typeof window !== 'undefined') {
     const path = window.location.pathname || '';
     if (path.startsWith('/admin')) return 'admin';
     if (path.startsWith('/user')) return 'user';
     const verifyRole = sessionStorage.getItem('smarthr_verify_role');
-    if (verifyRole) return verifyRole;
+    if (verifyRole) return String(verifyRole).toLowerCase();
     if (localStorage.getItem('smarthr_admin_token') || sessionStorage.getItem('smarthr_admin_token')) {
       return 'admin';
     }
@@ -128,10 +129,13 @@ function saveRoleSession(user, token, rememberMe = true) {
 
 // Check if user role is allowed for the login page
 function assertExpectedRole(userRole, expectedRole) {
-  if (expectedRole === 'user' && userRole === 'admin') {
+  const normalizedUserRole = String(userRole || '').toLowerCase();
+  const normalizedExpectedRole = String(expectedRole || '').toLowerCase();
+  const isAdmin = normalizedUserRole === 'admin' || normalizedUserRole === 'recruiter';
+  if (normalizedExpectedRole === 'user' && isAdmin) {
     throw new Error('Invalid email or password.');
   }
-  if (expectedRole === 'admin' && userRole !== 'admin') {
+  if (normalizedExpectedRole === 'admin' && !isAdmin) {
     throw new Error('Invalid email or password.');
   }
 }
@@ -147,7 +151,7 @@ export const authService = {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ email: cleanEmail, password }),
-        signal: AbortSignal.timeout(1500)
+        signal: AbortSignal.timeout(5000)
       });
       if (response.ok) {
         const data = await response.json();
@@ -155,11 +159,17 @@ export const authService = {
         saveRoleSession(data.user, data.access_token, rememberMe);
         return { success: true, user: data.user, token: data.access_token };
       }
+      // Backend bathil sonnadhu (example: account illa / password thappu).
+      // IDHA mock login-ku fallback pannakoodathu, illa na "Invalid token." varum.
+      const errorData = await response.json().catch(() => ({}));
+      const serverError = new Error(errorData.error || 'Login failed. Please try again.');
+      serverError.fromServer = true;
+      throw serverError;
     } catch (err) {
-      if (err.message === 'Invalid email or password.') {
+      if (err.fromServer || err.message === 'Invalid email or password.') {
         throw err;
       }
-      // Backend offline, fallback to secure client store
+      // Backend unreachable (network / timeout) mattum offline fallback
     }
 
     // 2. Client-side authentication check
@@ -182,7 +192,7 @@ export const authService = {
       name: matchedUser.name,
       email: matchedUser.email,
       role: matchedUser.role,
-      title: matchedUser.title || (matchedUser.role === 'admin' ? 'Administrator' : 'Candidate'),
+      title: matchedUser.title || (String(matchedUser.role).toLowerCase() === 'admin' ? 'Administrator' : 'Candidate'),
       avatar: matchedUser.avatar || (matchedUser.name ? matchedUser.name.charAt(0).toUpperCase() : 'U')
     };
 
@@ -200,14 +210,21 @@ export const authService = {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ name, email: cleanEmail, password, role }),
-        signal: AbortSignal.timeout(1500)
+        signal: AbortSignal.timeout(5000)
       });
       if (response.ok) {
         const data = await response.json();
         saveRoleSession(data.user, data.access_token, true);
         return { success: true, user: data.user, token: data.access_token };
       }
-    } catch {
+      // Backend reject pannita (email already exists, password short ...) adha user-ku kaattu,
+      // local-only account create panna koodathu.
+      const errorData = await response.json().catch(() => ({}));
+      const serverError = new Error(errorData.error || 'Signup failed. Please try again.');
+      serverError.fromServer = true;
+      throw serverError;
+    } catch (err) {
+      if (err.fromServer) throw err;
       // Backend offline
     }
 
@@ -225,7 +242,7 @@ export const authService = {
       email: cleanEmail,
       passwordHash: passwordHash, // NEVER stored in plain-text
       role: role || 'user',
-      title: role === 'admin' ? 'Recruiter Admin' : 'Registered Candidate',
+      title: String(role).toLowerCase() === 'admin' ? 'Recruiter Admin' : 'Registered Candidate',
       avatar: name.trim().charAt(0).toUpperCase()
     };
 
@@ -343,7 +360,10 @@ export const authService = {
     const user = this.getCurrentUser(sourceRole);
     const currentToken = this.getToken(sourceRole);
     if (!user || !currentToken) return null;
-    const newRole = targetRole || (user.role === 'admin' ? 'user' : 'admin');
+    const userRole = String(user.role || '').toLowerCase();
+    const newRole = targetRole
+      ? String(targetRole).toLowerCase()
+      : (userRole === 'admin' || userRole === 'recruiter' ? 'user' : 'admin');
 
     // 1. Call backend API with current auth token
     try {
@@ -378,7 +398,7 @@ export const authService = {
     }
 
     // 2. Offline fallback: never create an admin token for a candidate
-    if (newRole === 'admin' && user.role !== 'admin') {
+    if (newRole === 'admin' && userRole !== 'admin' && userRole !== 'recruiter') {
       throw new Error('You are not allowed to switch to recruiter.');
     }
 

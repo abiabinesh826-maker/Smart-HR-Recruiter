@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { IconBookOpen, IconSparkles, IconCheckCircle, IconChevronRight } from './icons';
+import { IconSparkles } from './icons';
 import { api } from '../utils/api';
 
 const SAMPLE_QUESTION_BANKS = {
@@ -53,7 +53,7 @@ export default function InterviewKitView({ jobs, preselectedJobId }) {
         }
         return;
       }
-    } catch (err) {
+    } catch {
       console.warn('Backend interview questions offline, using local fallback');
     } finally {
       setIsLoadingAi(false);

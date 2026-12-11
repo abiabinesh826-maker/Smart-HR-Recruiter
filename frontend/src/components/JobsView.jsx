@@ -32,7 +32,7 @@ export default function JobsView({ onAddJob, onDeleteJob, onSelectJobForScreenin
       const jobList = Array.isArray(data.jobs) ? data.jobs : [];
       setJobs(jobList);
       localStorage.setItem('smarthr_jobs', JSON.stringify(jobList));
-    } catch (err) {
+    } catch {
       setError('Could not connect to server. Showing saved jobs.');
       
       const saved = localStorage.getItem('smarthr_jobs');
@@ -85,7 +85,7 @@ export default function JobsView({ onAddJob, onDeleteJob, onSelectJobForScreenin
 
       setForm({ title: '', department: '', location: '', salaryRange: '', experience: '', skillsRequired: '' });
       setShowAdd(false);
-    } catch (err) {
+    } catch {
       setError('Could not save job to server. Saved locally.');
       
       const fallbackJob = {
@@ -117,7 +117,7 @@ export default function JobsView({ onAddJob, onDeleteJob, onSelectJobForScreenin
       await apiFetch(`/jobs/${id}`, {
         method: 'DELETE'
       });
-    } catch (err) {
+    } catch {
       console.log('Server delete failed, deleting locally');
     }
 
@@ -196,7 +196,10 @@ export default function JobsView({ onAddJob, onDeleteJob, onSelectJobForScreenin
               <div className="job-card-footer">
                 <span className="job-meta">{job.applicants || 0} applicants • {job.experience}</span>
                 <div className="job-actions">
-                  <button className="btn-job-screen" onClick={() => onSelectJobForScreening && onSelectJobForScreening(job.id)}>
+                  <button
+                    className="btn-job-screen"
+                    onClick={() => onSelectJobForScreening && onSelectJobForScreening(job.id)}
+                  >
                     <IconFileSearch size={13}/> Screen
                   </button>
                   <button className="btn-job-delete" onClick={() => handleDelete(job.id)}>

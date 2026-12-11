@@ -193,7 +193,7 @@ function MainApp() {
     );
   }
 
-  if (pathname === '/admin/login') {
+  if (pathname === '/admin/login' || pathname === '/admin-login') {
     return (
       <AuthLayout>
         <LoginPage adminMode />
@@ -233,7 +233,7 @@ function MainApp() {
     );
   }
 
-  if (pathname === '/user/dashboard') {
+  if (pathname.startsWith('/user/')) {
     return (
       <ProtectedRoute allowedRole="user">
         <UserDashboard jobs={jobs} />

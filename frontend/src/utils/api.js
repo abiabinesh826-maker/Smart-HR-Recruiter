@@ -99,6 +99,10 @@ async function fetchWithTimeout(resource, options = {}) {
       }
     });
     clearTimeout(id);
+    if (response.status === 401) {
+      const { roleInfo } = getTokenForCurrentPath();
+      clearRoleSessionAndRedirect(roleInfo);
+    }
     return response;
   } catch (error) {
     clearTimeout(id);
@@ -176,7 +180,7 @@ export const api = {
       try {
         const cached = localStorage.getItem('smarthr_cached_candidates');
         if (cached) return JSON.parse(cached);
-      } catch (e) {}
+      } catch {}
       return INITIAL_CANDIDATES;
     },
 

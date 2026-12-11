@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { IconMail, IconSparkles, IconCheckCircle, IconSend } from './icons';
+import { IconSparkles, IconSend } from './icons';
 import { api } from '../utils/api';
 
 export default function EmailGeneratorView({ candidates, initialRecipient }) {
@@ -8,7 +8,6 @@ export default function EmailGeneratorView({ candidates, initialRecipient }) {
   const [customSubject, setCustomSubject] = useState('');
   const [emailBody, setEmailBody] = useState('');
   const [dispatched, setDispatched] = useState(false);
-  const [loadingAi, setLoadingAi] = useState(false);
 
   const selectedCand = candidates.find(c => c.id === selectedCandId) || candidates[0];
 
@@ -26,16 +25,14 @@ export default function EmailGeneratorView({ candidates, initialRecipient }) {
       const candName = selectedCand?.name || initialRecipient?.name || 'Candidate';
       const roleName = selectedCand?.role || initialRecipient?.role || 'Software Engineer';
 
-      setLoadingAi(true);
       try {
         const res = await api.ai.generateEmail(templateType, selectedCand?.id, selectedCand?.targetJobId);
         if (mounted && res && res.subject && res.body) {
           setCustomSubject(res.subject);
           setEmailBody(res.body);
-          setLoadingAi(false);
           return;
         }
-      } catch (err) {
+      } catch {
         console.warn('Backend email draft offline, using local template');
       }
 
@@ -51,7 +48,6 @@ export default function EmailGeneratorView({ candidates, initialRecipient }) {
           setCustomSubject(`Update regarding your application for ${roleName} at SmartHR`);
           setEmailBody(`Hi ${candName},\n\nThank you for taking the time to share your background with us for the ${roleName} role.\n\nOur AI screening and engineering team reviewed your profile thoroughly. While we are moving forward with candidates whose experience more closely mirrors our immediate needs, we were impressed by your skills and would love to stay in touch for future openings.\n\nWe wish you the very best in your search!\n\nSincerely,\nSmartHR Recruiting Team`);
         }
-        setLoadingAi(false);
       }
     }
 

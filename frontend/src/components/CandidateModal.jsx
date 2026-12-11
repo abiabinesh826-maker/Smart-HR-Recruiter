@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { IconX, IconCheckCircle, IconMail, IconSparkles, IconAward, IconBriefcase } from './icons';
+import { IconX, IconMail } from './icons';
 import { apiFetch } from '../utils/api';
 
 export default function CandidateModal({
@@ -32,10 +32,9 @@ export default function CandidateModal({
             const data = await res.json();
             if (data.candidate && data.candidate.notes !== undefined) {
               setNotes(data.candidate.notes);
-              candidate.notes = data.candidate.notes;
             }
           }
-        } catch (err) {
+        } catch {
           // keep existing notes
         }
       };
@@ -62,7 +61,7 @@ export default function CandidateModal({
         method: 'PATCH',
         body: JSON.stringify({ stage: newStage })
       });
-    } catch (err) {
+    } catch {
       console.log('Stage updated locally');
     }
     if (onUpdateStage) {
@@ -84,10 +83,7 @@ export default function CandidateModal({
         throw new Error('Failed to save notes');
       }
 
-      // Update candidate and parent list only after response is ok
-      if (candidate) {
-        candidate.notes = notes;
-      }
+      // Update parent list only after response is ok
       if (onUpdateNotes) {
         onUpdateNotes(candidate.id, notes);
       }

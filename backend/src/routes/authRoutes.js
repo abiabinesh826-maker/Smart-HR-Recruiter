@@ -52,7 +52,7 @@ router.post('/login', async (req, res) => {
       name: user.name,
       email: user.email,
       role: user.role,
-      title: user.title || (user.role === 'admin' ? 'Lead Talent Partner & Admin' : 'Candidate'),
+      title: user.title || (String(user.role || '').toLowerCase() === 'admin' ? 'Lead Talent Partner & Admin' : 'Candidate'),
       avatar: user.avatar || user.name.charAt(0).toUpperCase()
     };
 
@@ -161,11 +161,12 @@ router.post('/switch-role', checkToken, (req, res) => {
     return res.status(404).json({ error: 'User not found.' });
   }
 
-  const targetRole = req.body?.targetRole;
-  const newRole = targetRole === 'user' ? 'user' : 'admin';
+  const targetRole = String(req.body?.targetRole || '').toLowerCase();
+  const newRole = targetRole === 'user' || targetRole === 'candidate' ? 'user' : 'admin';
+  const currentRole = String(user.role || '').toLowerCase();
 
   
-  if (newRole === 'admin' && user.role !== 'admin') {
+  if (newRole === 'admin' && currentRole !== 'admin' && currentRole !== 'recruiter') {
     return res.status(403).json({ error: 'You are not allowed to switch to recruiter.' });
   }
 

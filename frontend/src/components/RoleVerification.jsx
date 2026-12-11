@@ -1,7 +1,7 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useCallback } from 'react';
 import { useNavigate, useLocation } from '../router';
 import { authService } from '../utils/authService';
-import { IconCheckCircle, IconShield, IconAiMaskLogo } from './icons';
+import { IconCheckCircle, IconAiMaskLogo } from './icons';
 
 export default function RoleVerification() {
   const navigate  = useNavigate();
@@ -14,6 +14,11 @@ export default function RoleVerification() {
   const params = new URLSearchParams(location.search || '');
   const denied = params.get('denied');
 
+  const handleProceed = useCallback(() => {
+    if (!user) return;
+    navigate(user.role === 'admin' ? '/admin/dashboard' : '/user/dashboard');
+  }, [user, navigate]);
+
   useEffect(() => {
     const verifyRole = sessionStorage.getItem('smarthr_verify_role') || undefined;
     const u = authService.getCurrentUser(verifyRole);
@@ -21,34 +26,18 @@ export default function RoleVerification() {
     if (!u || !t) { setError('No session found. Please log in again.'); return; }
     setUser(u);
 
-   
     const t1 = setTimeout(() => setStep(1), 600);
     const t2 = setTimeout(() => setStep(2), 1200);
     const t3 = setTimeout(() => setStep(3), 1800);
     return () => { clearTimeout(t1); clearTimeout(t2); clearTimeout(t3); };
   }, []);
 
-  
   useEffect(() => {
     if (step !== 3 || error) return;
     if (countdown <= 0) { handleProceed(); return; }
     const id = setInterval(() => setCD(p => p - 1), 1000);
     return () => clearInterval(id);
-  }, [step, countdown, error]);
-
-  const handleProceed = () => {
-    if (!user) return;
-    navigate(user.role === 'admin' ? '/admin/dashboard' : '/user/dashboard');
-  };
-
-  const handleSwitch = async (r) => {
-    try {
-      const updated = await authService.switchRole(r, user?.role);
-      if (updated) { setUser(updated); setCD(2); }
-    } catch (err) {
-      setError(err.message || 'You are not allowed to switch to recruiter.');
-    }
-  };
+  }, [step, countdown, error, handleProceed]);
 
   const isAdmin = user?.role === 'admin';
 

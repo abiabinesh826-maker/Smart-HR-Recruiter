@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { IconBot, IconSend, IconSparkles, IconUser, IconChevronRight } from './icons';
+import { IconBot, IconSend, IconSparkles } from './icons';
 import { api } from '../utils/api';
 
 export default function RecruiterCopilot({ candidates, jobs, onSelectCandidate }) {
