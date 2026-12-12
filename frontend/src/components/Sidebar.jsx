@@ -45,10 +45,10 @@ export default function Sidebar({ activeTab, setActiveTab, counts = {} }) {
           <IconSparkles size={15} color="#a78bfa"/>
           <span>Smart ATS Active</span>
         </div>
-        <p className="sfc-desc">Semantic matching, skills gap detection & structured scoring.</p>
+        <p className="sfc-desc">Skill matching, skills gap detection & structured scoring.</p>
         <div className="sfc-badge">
           <span className="sfc-dot"/>
-          <span>Gemini Intelligence v3.8</span>
+          <span>Rule-based skill matching</span>
         </div>
       </div>
     </aside>

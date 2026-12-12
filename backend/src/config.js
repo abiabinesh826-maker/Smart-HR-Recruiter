@@ -10,6 +10,10 @@ dotenv.config({ path: path.join(__dirname, '..', '.env') });   // backend/.env
 dotenv.config({ path: path.join(__dirname, '.env') });         // backend/src/.env
 dotenv.config();                                               // current folder .env
 
+if (process.env.NODE_ENV === 'production' && (!process.env.JWT_SECRET || !process.env.SALT)) {
+  throw new Error('JWT_SECRET and SALT must be set in production.');
+}
+
 if (!process.env.JWT_SECRET) {
   console.warn('[config] JWT_SECRET .env-la illa. Default dev secret use aaguthu. Production-ku .env-la JWT_SECRET kandippa set pannunga.');
 }

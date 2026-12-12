@@ -62,7 +62,7 @@ export default function AnalyticsView({ candidates = [], jobs = [] }) {
             <span className="kpi-icon amber"><IconAward size={16}/></span>
           </div>
           <div className="kpi-value">{avgMatch}%</div>
-          <div className="kpi-note">Semantic match benchmark</div>
+          <div className="kpi-note">Skill match benchmark</div>
         </div>
 
         <div className="kpi-card">

@@ -125,9 +125,13 @@ export default function PipelineView({
     }
   };
 
+  const visibleCandidates = Array.isArray(propCandidates) && propCandidates.length > 0
+    ? candidates.filter(candidate => propCandidates.some(p => p.id === candidate.id))
+    : candidates;
+
   const filteredCandidates = currentFilter === 'all'
-    ? candidates
-    : candidates.filter(candidate => candidate.targetJobId === currentFilter);
+    ? visibleCandidates
+    : visibleCandidates.filter(candidate => candidate.targetJobId === currentFilter);
 
   return (
     <div className="view-container">

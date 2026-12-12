@@ -34,14 +34,13 @@ export default function ForgotPasswordPage() {
 
         {sent ? (
           <div className="auth-alert success" style={{textAlign:'center', padding: '24px 16px'}}>
-            <div style={{fontSize:'2rem', marginBottom:'8px'}}>📧</div>
-            <strong>Reset link sent!</strong>
+            <strong>Request received</strong>
             <p style={{marginTop:'6px', fontSize:'0.82rem', opacity:0.8}}>
-              Check your inbox for password reset instructions.
+              If this email is registered, a reset link has been sent.
             </p>
             <button className="auth-btn-blue-pill" style={{marginTop:'16px'}}
-              onClick={() => navigate('/reset-password')}>
-              Enter New Password
+              onClick={() => navigate('/login')}>
+              Back to Login
             </button>
           </div>
         ) : (

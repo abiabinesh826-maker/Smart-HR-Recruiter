@@ -1,5 +1,40 @@
-// SmartHR AI Agent Intelligence Service
-// Provides real semantic resume scoring, interview kits, email drafting & recruiter copilot
+// SmartHR Rule-Based Intelligence Service
+// Provides rule-based resume scoring, interview kits, email drafting & recruiter copilot
+
+function hasWholeWord(text, term) {
+  if (!text || !term) return false;
+  const escaped = term.trim().replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  if (!escaped) return false;
+  const regex = new RegExp(`(?<![a-z0-9])${escaped}(?![a-z0-9])`, 'i');
+  return regex.test(text);
+}
+
+function findBestMatchingJob(message, jobs) {
+  if (!message || !Array.isArray(jobs) || jobs.length === 0) return null;
+
+  // Exact full title match first
+  const exact = jobs.find(j => j.title && hasWholeWord(message, j.title));
+  if (exact) return exact;
+
+  // Best overlap by title words
+  let bestJob = null;
+  let bestScore = 0;
+  for (const job of jobs) {
+    const words = (job.title || '')
+      .split(/[^a-z0-9]+/i)
+      .map(w => w.trim())
+      .filter(w => w.length >= 2);
+    let hits = 0;
+    for (const word of words) {
+      if (hasWholeWord(message, word)) hits += 1;
+    }
+    if (hits > bestScore) {
+      bestScore = hits;
+      bestJob = job;
+    }
+  }
+  return bestScore > 0 ? bestJob : null;
+}
 
 export class AiAgentService {
   /**
@@ -32,7 +67,7 @@ export class AiAgentService {
     let extractedEmail = candidateEmail;
     if (!extractedEmail) {
       const emailMatch = text.match(/[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}/i);
-      extractedEmail = emailMatch ? emailMatch[0] : 'candidate@talent.smarthr.io';
+      extractedEmail = emailMatch ? emailMatch[0] : '';
     }
 
     // 3. Extract Experience
@@ -43,19 +78,19 @@ export class AiAgentService {
       experience = `${expMatch[1]}+ years`;
     }
 
-    // 4. Semantic Skill Extraction & Match Analysis
+    // 4. Rule-Based Skill Extraction & Match Analysis
     const jobSkills = (job.skillsRequired || []).filter(s => s && s.trim());
     const matchedSkills = [];
     const missingSkills = [];
 
-    // Expanded technical dictionary for fuzzy matching
+    // Technical skill dictionary for whole-word matching
     const skillAliases = {
       'react': ['react', 'react.js', 'reactjs', 'next.js', 'nextjs', 'redux'],
-      'node.js': ['node', 'nodejs', 'node.js', 'express', 'nest', 'backend'],
+      'node.js': ['node', 'nodejs', 'node.js', 'express', 'nestjs', 'nest.js'],
       'typescript': ['typescript', 'ts'],
       'javascript': ['javascript', 'js', 'es6'],
       'postgresql': ['postgres', 'postgresql', 'sql', 'rdbms'],
-      'aws': ['aws', 'amazon web services', 'ec2', 's3', 'lambda', 'cloud'],
+      'aws': ['aws', 'amazon web services', 'ec2', 's3', 'lambda'],
       'python': ['python', 'py', 'django', 'fastapi', 'flask'],
       'tensorflow': ['tensorflow', 'tf', 'keras'],
       'pytorch': ['pytorch', 'torch'],
@@ -75,7 +110,7 @@ export class AiAgentService {
     jobSkills.forEach(skill => {
       const cleanSkill = skill.toLowerCase().trim();
       const aliases = skillAliases[cleanSkill] || [cleanSkill];
-      const hasMatch = aliases.some(alias => lowerText.includes(alias));
+      const hasMatch = aliases.some(alias => hasWholeWord(text, alias));
 
       if (hasMatch) {
         matchedSkills.push(skill);
@@ -90,11 +125,13 @@ export class AiAgentService {
       const matchRatio = matchedSkills.length / jobSkills.length;
       matchScore = Math.round(matchRatio * 75); // up to 75 pts for direct skills
 
-      // Extra points for depth, experience presence, and leadership
-      if (expMatch && parseInt(expMatch[1], 10) >= 3) matchScore += 12;
-      if (lowerText.includes('senior') || lowerText.includes('lead') || lowerText.includes('architect')) matchScore += 8;
-      if (lowerText.includes('production') || lowerText.includes('scale')) matchScore += 5;
-      matchScore = Math.min(Math.max(matchScore, 35), 98);
+      // Add bonus points only when at least one required skill matched
+      if (matchedSkills.length > 0) {
+        if (expMatch && parseInt(expMatch[1], 10) >= 3) matchScore += 12;
+        if (hasWholeWord(text, 'senior') || hasWholeWord(text, 'lead') || hasWholeWord(text, 'architect')) matchScore += 8;
+        if (hasWholeWord(text, 'production') || hasWholeWord(text, 'scale')) matchScore += 5;
+      }
+      matchScore = Math.min(Math.max(matchScore, 0), 98);
     } else {
       matchScore = 75;
     }
@@ -126,30 +163,111 @@ export class AiAgentService {
   }
 
   /**
-   * Recruiter Copilot Intelligence
+   * Recruiter Copilot (Rule-Based)
    */
-  static async copilotChat({ message, jobs, candidates }) {
-    const lower = (message || '').toLowerCase().trim();
+  static async copilotChat({ message, jobs = [], candidates = [] }) {
+    const cleanMsg = (message || '').trim();
 
-    if (!lower) {
+    if (!cleanMsg) {
       return {
         reply: "I am ready to help. You can ask me to rank your candidates, summarize open requisitions, or suggest STAR interview questions."
       };
     }
 
-    // Top candidates query
-    if (lower.includes('top') || lower.includes('best') || lower.includes('rank') || lower.includes('highest')) {
-      const sorted = [...candidates].sort((a, b) => (b.matchScore || 0) - (a.matchScore || 0));
-      const topCand = sorted[0];
-      const topThree = sorted.slice(0, 3).map(c => `• **${c.name}** (${c.matchScore}% match for *${c.role}*)`).join('\n');
-
+    // 1) Offer letter or email draft for a named candidate
+    const wantsEmail = ['offer', 'letter', 'email', 'draft', 'invite'].some(w => hasWholeWord(cleanMsg, w));
+    if (wantsEmail) {
+      const matchedCandidate = candidates.find(c => c.name && hasWholeWord(cleanMsg, c.name));
+      if (!matchedCandidate) {
+        return {
+          reply: "I could not find a candidate with that name in the pipeline. Please check the candidate's full name and try again."
+        };
+      }
+      const templateType = (hasWholeWord(cleanMsg, 'offer') || hasWholeWord(cleanMsg, 'letter'))
+        ? 'offer_letter'
+        : (hasWholeWord(cleanMsg, 'invite') || hasWholeWord(cleanMsg, 'interview'))
+          ? 'interview_invite'
+          : 'rejection';
+      const candJob = jobs.find(j => j.id === matchedCandidate.targetJobId) || null;
+      const email = AiAgentService.generateEmail({
+        templateType,
+        candidate: matchedCandidate,
+        job: candJob
+      });
       return {
-        reply: `Here are your top-ranking candidates across the current talent pool:\n\n${topThree}\n\n**${topCand?.name}** leads the pipeline with an exceptional **${topCand?.matchScore}% semantic match**, verified strengths in ${(topCand?.matchDetails?.matchedSkills || []).join(', ')}, and ${topCand?.experience || 'deep experience'}. Would you like me to draft an interview invite?`
+        reply: `**Subject:** ${email.subject}\n\n${email.body}`
       };
     }
 
-    // Jobs & Requisitions query
-    if (lower.includes('job') || lower.includes('requisition') || lower.includes('opening') || lower.includes('role')) {
+    // 2) Interview questions for a role
+    const wantsQuestions = ['interview', 'question', 'questions', 'rubric', 'star', 'system design'].some(w => hasWholeWord(cleanMsg, w));
+    if (wantsQuestions) {
+      const matchedJob = findBestMatchingJob(cleanMsg, jobs);
+      if (!matchedJob) {
+        return {
+          reply: "I could not find a matching job role for interview questions. Please specify an active job title or open the **AI Interview Kits** tab."
+        };
+      }
+      const kit = AiAgentService.generateInterviewKit(matchedJob);
+      const list = kit.map((item, idx) => `${idx + 1}. **${item.category}:** ${item.q}`).join('\n');
+      return {
+        reply: `Interview questions for **${matchedJob.title}**:\n\n${list}`
+      };
+    }
+
+    // 3) Best / top match
+    const wantsMatch = ['top', 'best', 'match', 'rank', 'highest'].some(w => hasWholeWord(cleanMsg, w));
+    if (wantsMatch) {
+      const matchedJob = findBestMatchingJob(cleanMsg, jobs);
+      if (matchedJob) {
+        const jobCandidates = candidates
+          .filter(c => c.targetJobId === matchedJob.id || (c.role || '').toLowerCase() === (matchedJob.title || '').toLowerCase())
+          .sort((a, b) => (b.matchScore || 0) - (a.matchScore || 0));
+
+        if (jobCandidates.length === 0) {
+          return {
+            reply: `No candidates were found for **${matchedJob.title}** yet.`
+          };
+        }
+
+        const topList = jobCandidates.slice(0, 3).map(c => `• **${c.name}** (${c.matchScore}% skill match)`).join('\n');
+        const topCand = jobCandidates[0];
+        return {
+          reply: `Top candidates for **${matchedJob.title}**:\n\n${topList}\n\n**${topCand.name}** leads with a **${topCand.matchScore}% skill match** (${(topCand.matchDetails?.matchedSkills || []).join(', ') || 'core skills'}).`
+        };
+      }
+
+      if (hasWholeWord(cleanMsg, 'for')) {
+        return {
+          reply: "I could not find a matching job requisition in your active jobs list. Please check the job title and try again."
+        };
+      }
+
+      const sorted = [...candidates].sort((a, b) => (b.matchScore || 0) - (a.matchScore || 0));
+      if (sorted.length === 0) {
+        return { reply: "There are no candidates in the pipeline yet." };
+      }
+      const topCand = sorted[0];
+      const topThree = sorted.slice(0, 3).map(c => `• **${c.name}** (${c.matchScore}% match for *${c.role}*)`).join('\n');
+      return {
+        reply: `Here are your top-ranking candidates across the current talent pool:\n\n${topThree}\n\n**${topCand?.name}** leads the pipeline with a **${topCand?.matchScore}% skill match**, verified strengths in ${(topCand?.matchDetails?.matchedSkills || []).join(', ')}, and ${topCand?.experience || 'deep experience'}. Would you like me to draft an interview invite?`
+      };
+    }
+
+    // 4) Pipeline summary
+    const wantsPipeline = ['pipeline', 'stage', 'stages', 'funnel', 'summary'].some(w => hasWholeWord(cleanMsg, w));
+    if (wantsPipeline) {
+      const offers = candidates.filter(c => c.stage === 'offer' || c.stage === 'hired').length;
+      const tech = candidates.filter(c => c.stage === 'technical_interview').length;
+      const screened = candidates.filter(c => c.stage === 'screen').length;
+      return {
+        reply: `**Current Pipeline Distribution:**\n• **${screened}** candidates in Screening stage\n• **${tech}** candidates in Technical Interview loops\n• **${offers}** candidates in Offer / Hired status\n\nConversion efficiency is high for engineering roles. Let me know if you want to advance any specific candidate.`
+      };
+    }
+
+    // 5) Jobs list
+    const wantsJobs = ['job', 'jobs', 'requisition', 'requisitions', 'opening', 'openings', 'role', 'roles'].some(w => hasWholeWord(cleanMsg, w));
+    if (wantsJobs) {
       const active = jobs.filter(j => j.status === 'Active');
       const jobsList = active.map(j => `• **${j.title}** (${j.department} · ${j.applicants || 0} applicants)`).join('\n');
       return {
@@ -157,26 +275,9 @@ export class AiAgentService {
       };
     }
 
-    // Pipeline & Stages query
-    if (lower.includes('pipeline') || lower.includes('stage') || lower.includes('funnel') || lower.includes('offer')) {
-      const offers = candidates.filter(c => c.stage === 'offer' || c.stage === 'hired').length;
-      const tech = candidates.filter(c => c.stage === 'technical_interview').length;
-      const screened = candidates.filter(c => c.stage === 'screen').length;
-      return {
-        reply: `📊 **Current Pipeline Distribution:**\n• **${screened}** candidates in AI Screening stage\n• **${tech}** candidates in Technical Interview loops\n• **${offers}** candidates in Offer / Hired status\n\nConversion efficiency is high for engineering roles. Let me know if you want to advance any specific candidate.`
-      };
-    }
-
-    // Interview questions query
-    if (lower.includes('interview') || lower.includes('question') || lower.includes('rubric') || lower.includes('star')) {
-      return {
-        reply: `I recommend using our **AI Interview Kits** tab. It features structured competency questions with standardized STAR evaluation rubrics for each requisition, ensuring objective scoring across technical, system design, and cultural alignment.`
-      };
-    }
-
-    // Default conversational reply with talent intelligence
+    // 6) Default reply
     return {
-      reply: `I analyzed your talent dataset containing **${candidates.length} candidates** and **${jobs.length} requisitions**.\n\nI can help you with:\n1. 🔍 **Candidate Semantic Matching** — "Who is the best match for Machine Learning Engineer?"\n2. 📝 **Interview Prep** — "Give me system design questions for senior full stack."\n3. ✉️ **Outreach Letters** — "Draft an offer letter for Priya Dharshini."\n4. 📈 **Hiring Velocity** — "Show pipeline summary."`
+      reply: `I analyzed your talent dataset containing **${candidates.length} candidates** and **${jobs.length} requisitions**.\n\nI can help you with:\n1. **Candidate Skill Matching** — "Who is the best match for Machine Learning Engineer?"\n2. **Interview Prep** — "Give me system design questions for senior full stack."\n3. **Outreach Letters** — "Draft an offer letter for Priya Dharshini."\n4. **Hiring Velocity** — "Show pipeline summary."`
     };
   }
 
@@ -209,27 +310,28 @@ export class AiAgentService {
   /**
    * AI Outreach Email Generator
    */
-  static generateEmail({ templateType, candidate, job }) {
+  static generateEmail({ templateType, candidate, job, senderName }) {
     const candName = candidate?.name || 'Candidate';
     const role = job?.title || candidate?.role || 'Software Engineer';
+    const signer = (senderName && senderName.trim()) ? senderName.trim() : 'SmartHR Talent Acquisition Team';
 
     if (templateType === 'interview_invite') {
       return {
         subject: `Invitation to Interview: ${role} at SmartHR`,
-        body: `Hi ${candName},\n\nWe were very impressed by your background and your strong alignment with our ${role} requisition.\n\nOur hiring team would love to invite you for a 45-minute technical conversation to discuss your recent projects and share more about what we are building.\n\nPlease let us know if any of the following slots work for you:\n• Tuesday, 2:00 PM - 2:45 PM IST\n• Wednesday, 11:00 AM - 11:45 AM IST\n• Thursday, 3:30 PM - 4:15 PM IST\n\nLooking forward to speaking with you!\n\nBest regards,\nSmartHR Talent Acquisition Team`
+        body: `Hi ${candName},\n\nWe were very impressed by your background and your strong alignment with our ${role} requisition.\n\nOur hiring team would love to invite you for a 45-minute technical conversation to discuss your recent projects and share more about what we are building.\n\nPlease let us know if any of the following slots work for you:\n• Tuesday, 2:00 PM - 2:45 PM IST\n• Wednesday, 11:00 AM - 11:45 AM IST\n• Thursday, 3:30 PM - 4:15 PM IST\n\nLooking forward to speaking with you!\n\nBest regards,\n${signer}`
       };
     }
 
     if (templateType === 'offer_letter') {
       return {
         subject: `Offer of Employment: ${role} at SmartHR`,
-        body: `Dear ${candName},\n\nOn behalf of the entire team at SmartHR, we are thrilled to extend an official offer of employment for the position of ${role}!\n\nThroughout our interview loops, our engineering leaders were exceptionally impressed by your problem-solving depth and collaborative mindset.\n\nKey Offer Details:\n• Position: ${role}\n• Location: Remote (India)\n• Compensation & Benefits: Competitive LPA package with health coverage\n\nPlease find the detailed offer letter attached. We look forward to welcoming you aboard!\n\nWarm regards,\nKarthik Raja\nLead Talent Partner, SmartHR`
+        body: `Dear ${candName},\n\nOn behalf of the entire team at SmartHR, we are thrilled to extend an official offer of employment for the position of ${role}!\n\nThroughout our interview loops, our engineering leaders were exceptionally impressed by your problem-solving depth and collaborative mindset.\n\nKey Offer Details:\n• Position: ${role}\n• Location: Remote (India)\n• Compensation & Benefits: Competitive LPA package with health coverage\n\nWe look forward to welcoming you aboard!\n\nWarm regards,\n${signer}\nSmartHR`
       };
     }
 
     return {
       subject: `Update regarding your application for ${role} at SmartHR`,
-      body: `Hi ${candName},\n\nThank you for taking the time to share your background with us for the ${role} role.\n\nOur AI screening and hiring team reviewed your profile thoroughly. While we are moving forward with candidates whose experience more closely mirrors our immediate needs, we were impressed by your skills and would love to stay in touch for future openings.\n\nWe wish you the very best in your search!\n\nSincerely,\nSmartHR Recruiting Team`
+      body: `Hi ${candName},\n\nThank you for taking the time to share your background with us for the ${role} role.\n\nOur screening and hiring team reviewed your profile thoroughly. While we are moving forward with candidates whose experience more closely mirrors our immediate needs, we were impressed by your skills and would love to stay in touch for future openings.\n\nWe wish you the very best in your search!\n\nSincerely,\n${signer}`
     };
   }
 }

@@ -350,7 +350,8 @@ class Database {
       ],
       candidateProfiles: [],
       interviewKits: DEFAULT_INTERVIEW_KITS,
-      history: []
+      history: [],
+      candidateProfiles: []
     };
 
     if (fs.existsSync(CONFIG.DB_FILE)) {
@@ -475,7 +476,8 @@ class Database {
         }
       ],
       interviewKits: DEFAULT_INTERVIEW_KITS,
-      history: []
+      history: [],
+      candidateProfiles: []
     };
     this.save();
   }

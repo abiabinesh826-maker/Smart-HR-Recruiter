@@ -51,6 +51,9 @@ export default function CandidateProfile() {
       .then(data => {
         if (!active) return;
         const savedProfile = { ...EMPTY_PROFILE, ...(data.profile || {}) };
+        if (!savedProfile.name && user?.name) {
+          savedProfile.name = user.name;
+        }
         setProfile(savedProfile);
         setEducationText(formatEntries(savedProfile.education, ['school', 'degree', 'year']));
         setExperienceText(formatEntries(savedProfile.experience, ['company', 'title', 'period', 'details']));

@@ -1,4 +1,4 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { IconCheckCircle, IconFileSearch, IconSparkles } from './icons';
 import { api } from '../utils/api';
 
@@ -19,7 +19,10 @@ export default function ResumeScreenerView({
   onNavigateToInterview,
   onNavigateToEmail
 }) {
-  const activeJobs = jobs.filter(job => job.status === 'Active');
+  const activeJobs = useMemo(
+    () => jobs.filter(job => job.status === 'Active'),
+    [jobs]
+  );
   const [selectedJobId, setSelectedJobId] = useState(() => {
     if (activeJobs.some(job => job.id === preselectedJobId)) return preselectedJobId;
     return activeJobs[0]?.id || '';

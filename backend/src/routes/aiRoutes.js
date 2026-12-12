@@ -87,7 +87,8 @@ router.post('/generate-email', (req, res) => {
     const email = AiAgentService.generateEmail({
       templateType: templateType || 'interview_invite',
       candidate,
-      job
+      job,
+      senderName: req.user?.name
     });
 
     return res.json({ success: true, ...email });

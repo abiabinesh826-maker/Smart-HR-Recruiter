@@ -126,7 +126,7 @@ export default function CandidateModal({
           {/* Top Metric Bar */}
           <div style={{display: 'flex', gap: 12, background: 'rgba(0,0,0,0.03)', padding: 12, borderRadius: 10, alignItems: 'center', justifyContent: 'space-between'}}>
             <div>
-              <span style={{fontSize: '0.74rem', color: 'var(--text-muted)', textTransform: 'uppercase', fontWeight: 700}}>Semantic Match Score</span>
+              <span style={{fontSize: '0.74rem', color: 'var(--text-muted)', textTransform: 'uppercase', fontWeight: 700}}>Skill Match Score</span>
               <div style={{display: 'flex', alignItems: 'center', gap: 6, marginTop: 2}}>
                 <span className="badge-match-score" style={{fontSize: '1rem', padding: '3px 10px'}}>
                   {candidate.matchScore || 85}% Match

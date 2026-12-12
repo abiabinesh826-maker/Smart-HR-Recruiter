@@ -265,82 +265,35 @@ export const authService = {
   // Password Recovery via Backend API
   async forgotPassword(email) {
     const cleanEmail = (email || '').trim().toLowerCase();
-
-    // 1. Try backend API first
-    try {
-      const response = await fetch(`${API_BASE}/auth/forgot-password`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ email: cleanEmail }),
-        signal: AbortSignal.timeout(3000)
-      });
-      const data = await response.json();
-      if (!response.ok) {
-        throw new Error(data.error || 'Failed to request password reset.');
-      }
-      sessionStorage.setItem('smarthr_reset_token', data.resetToken || '');
-      sessionStorage.setItem('smarthr_reset_email', cleanEmail);
-      return data;
-    } catch (err) {
-      if (err.message && !err.message.includes('fetch') && !err.message.includes('Failed to fetch') && !err.message.includes('timeout')) {
-        throw err;
-      }
+    const response = await fetch(`${API_BASE}/auth/forgot-password`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ email: cleanEmail }),
+      signal: AbortSignal.timeout(5000)
+    });
+    const data = await response.json().catch(() => ({}));
+    if (!response.ok) {
+      throw new Error(data.error || 'Failed to request password reset.');
     }
-
-    // 2. Local fallback if backend is down
-    const users = getStoredUsers();
-    const user = users.find(u => u.email.toLowerCase() === cleanEmail);
-    if (!user) throw new Error('No registered account associated with this email.');
-    const resetToken = btoa(`${cleanEmail}:${Date.now()}`);
-    sessionStorage.setItem('smarthr_reset_token', resetToken);
-    sessionStorage.setItem('smarthr_reset_email', cleanEmail);
-    return {
-      success: true,
-      message: `Password reset link sent to ${cleanEmail}.`,
-      resetToken
-    };
+    return data;
   },
 
   // Reset Password via Backend API
-  async resetPassword(newPassword) {
-    const resetEmail = sessionStorage.getItem('smarthr_reset_email') || '';
-    if (!resetEmail) throw new Error('Reset session expired. Please request a new reset link.');
-
-    // 1. Try backend API first
-    try {
-      const response = await fetch(`${API_BASE}/auth/reset-password`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ email: resetEmail, newPassword }),
-        signal: AbortSignal.timeout(3000)
-      });
-      const data = await response.json();
-      if (!response.ok) {
-        throw new Error(data.error || 'Failed to update password.');
-      }
-      sessionStorage.removeItem('smarthr_reset_token');
-      sessionStorage.removeItem('smarthr_reset_email');
-      return data;
-    } catch (err) {
-      if (err.message && !err.message.includes('fetch') && !err.message.includes('Failed to fetch') && !err.message.includes('timeout')) {
-        throw err;
-      }
+  async resetPassword(token, newPassword) {
+    if (!token) {
+      throw new Error('Reset link is invalid or has expired.');
     }
-
-    // 2. Local fallback if backend is down
-    const newHash = await hashPassword(newPassword);
-    const custom = localStorage.getItem('smarthr_registered_users');
-    const customList = custom ? JSON.parse(custom) : [];
-    const idx = customList.findIndex(u => u.email.toLowerCase() === resetEmail.toLowerCase());
-    if (idx !== -1) {
-      customList[idx].passwordHash = newHash;
-      delete customList[idx].password;
-      localStorage.setItem('smarthr_registered_users', JSON.stringify(customList));
+    const response = await fetch(`${API_BASE}/auth/reset-password`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ token, newPassword }),
+      signal: AbortSignal.timeout(5000)
+    });
+    const data = await response.json().catch(() => ({}));
+    if (!response.ok) {
+      throw new Error(data.error || 'Reset link is invalid or has expired.');
     }
-
-    sessionStorage.removeItem('smarthr_reset_token');
-    sessionStorage.removeItem('smarthr_reset_email');
-    return { success: true, message: 'Password updated successfully!' };
+    return data;
   },
 
   // Session & Role Verification

@@ -38,7 +38,7 @@ export default function DashboardView({ jobs, candidates, onSelectCandidate, onN
       <div className="kpi-grid">
         {[
           { label: 'Active Requisitions',    value: activeJobs.length, icon: IconBriefcase, color: 'blue',   note: `${activeJobs.length} open roles` },
-          { label: 'Candidates Screened',    value: total,             icon: IconUsers,     color: 'purple', note: '100% AI-parsed' },
+          { label: 'Candidates Screened',    value: total,             icon: IconUsers,     color: 'purple', note: '100% screened' },
           { label: 'Avg. Match Score',       value: `${avgMatch}%`,    icon: IconAward,     color: 'amber',  note: 'High alignment' },
           { label: 'Active Interview Loops', value: inInterview,       icon: IconClock,     color: 'green',  note: 'Tech & HR evals' },
           { label: 'Offers Extended',        value: offers,            icon: IconCheckCircle, color: 'teal', note: 'Closing pipeline' },

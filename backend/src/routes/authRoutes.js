@@ -1,10 +1,71 @@
 import express from 'express';
 import crypto from 'crypto';
+import rateLimit from 'express-rate-limit';
 import { db, hashPassword } from '../db/database.js';
 import { CONFIG } from '../config.js';
 import { checkToken } from '../middleware/auth.js';
+import { sendEmail } from '../utils/mailer.js';
 
 const router = express.Router();
+
+// Limit auth endpoints to 10 requests per 15 minutes per IP
+const authLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  max: 10,
+  standardHeaders: true,
+  legacyHeaders: false,
+  message: { error: 'Too many attempts. Please try again later.' }
+});
+
+function getPasswordFingerprint(passwordHash) {
+  return crypto.createHash('sha256').update(passwordHash || '').digest('hex').slice(0, 16);
+}
+
+function generateResetToken(user) {
+  const payload = {
+    email: user.email,
+    purpose: 'reset',
+    exp: Math.floor(Date.now() / 1000) + (15 * 60),
+    fp: getPasswordFingerprint(user.passwordHash)
+  };
+  const payloadB64 = Buffer.from(JSON.stringify(payload)).toString('base64url');
+  const signature = crypto
+    .createHmac('sha256', CONFIG.JWT_SECRET)
+    .update(payloadB64)
+    .digest('base64url');
+  return `${payloadB64}.${signature}`;
+}
+
+function verifyResetToken(token) {
+  if (!token || typeof token !== 'string') return null;
+  const parts = token.split('.');
+  if (parts.length !== 2) return null;
+
+  const [payloadB64, sigB64] = parts;
+  const expectedSig = crypto
+    .createHmac('sha256', CONFIG.JWT_SECRET)
+    .update(payloadB64)
+    .digest('base64url');
+
+  const sigBuf = Buffer.from(sigB64, 'utf8');
+  const expectedBuf = Buffer.from(expectedSig, 'utf8');
+  if (sigBuf.length !== expectedBuf.length || !crypto.timingSafeEqual(sigBuf, expectedBuf)) {
+    return null;
+  }
+
+  try {
+    const payload = JSON.parse(Buffer.from(payloadB64, 'base64url').toString('utf8'));
+    if (payload.purpose !== 'reset' || !payload.email || typeof payload.exp !== 'number') {
+      return null;
+    }
+    if (payload.exp < Math.floor(Date.now() / 1000)) {
+      return null;
+    }
+    return payload;
+  } catch {
+    return null;
+  }
+}
 
 function generateJwt(user) {
   const header = Buffer.from(JSON.stringify({ alg: 'HS256', typ: 'JWT' })).toString('base64url');
@@ -26,7 +87,7 @@ function generateJwt(user) {
 }
 
 
-router.post('/login', async (req, res) => {
+router.post('/login', authLimiter, async (req, res) => {
   try {
     const { email, password } = req.body;
     const cleanEmail = (email || '').trim().toLowerCase();
@@ -36,14 +97,9 @@ router.post('/login', async (req, res) => {
     }
 
     const user = db.findUserByEmail(cleanEmail);
-    if (!user) {
-      return res.status(401).json({ error: 'No account found with this email address.' });
-    }
-
     const hashedInput = hashPassword(password);
-    const isMatch = (user.passwordHash === hashedInput) || (user.passwordHash === password);
-    if (!isMatch) {
-      return res.status(401).json({ error: 'Incorrect password. Please verify and try again.' });
+    if (!user || user.passwordHash !== hashedInput) {
+      return res.status(401).json({ error: 'Invalid email or password.' });
     }
 
     const token = generateJwt(user);
@@ -69,7 +125,7 @@ router.post('/login', async (req, res) => {
 });
 
 
-router.post('/signup', async (req, res) => {
+router.post('/signup', authLimiter, async (req, res) => {
   try {
     const { name, email, password } = req.body;
     const cleanEmail = (email || '').trim().toLowerCase();
@@ -119,34 +175,49 @@ router.post('/signup', async (req, res) => {
 });
 
 
-router.post('/forgot-password', (req, res) => {
+router.post('/forgot-password', authLimiter, async (req, res) => {
   const { email } = req.body;
   const cleanEmail = (email || '').trim().toLowerCase();
+  const genericMessage = 'If this email is registered, a reset link has been sent.';
 
-  const user = db.findUserByEmail(cleanEmail);
-  if (!user) {
-    return res.status(404).json({ error: 'No registered account found with this email.' });
+  const user = cleanEmail ? db.findUserByEmail(cleanEmail) : null;
+  if (user) {
+    const token = generateResetToken(user);
+    const frontendUrl = (process.env.FRONTEND_URL || 'http://localhost:5173').replace(/\/+$/, '');
+    const resetLink = `${frontendUrl}/reset-password?token=${encodeURIComponent(token)}`;
+    try {
+      await sendEmail(
+        user.email,
+        'Smart HR - Password Reset Request',
+        `You requested a password reset. Open this link within 15 minutes to set a new password:\n\n${resetLink}\n\nIf you did not request this, you can ignore this email.`
+      );
+    } catch (err) {
+      console.log(`[DEV] Password reset link for ${user.email}: ${resetLink}`);
+    }
   }
 
-  const resetToken = Buffer.from(`${cleanEmail}:${Date.now()}`).toString('base64url');
-  return res.json({
+  return res.status(200).json({
     success: true,
-    message: `Password reset link dispatched for ${cleanEmail}.`,
-    resetToken
+    message: genericMessage
   });
 });
 
 
-router.post('/reset-password', (req, res) => {
-  const { email, newPassword } = req.body;
+router.post('/reset-password', authLimiter, (req, res) => {
+  const { token, newPassword } = req.body;
   if (!newPassword || newPassword.length < 6) {
     return res.status(400).json({ error: 'New password must be at least 6 characters.' });
   }
 
-  const cleanEmail = (email || '').trim().toLowerCase();
-  const user = db.findUserByEmail(cleanEmail);
-  if (!user) {
-    return res.status(404).json({ error: 'User not found.' });
+  const invalidMessage = 'Reset link is invalid or has expired.';
+  const payload = verifyResetToken(token);
+  if (!payload || !payload.email || !payload.fp) {
+    return res.status(400).json({ error: invalidMessage });
+  }
+
+  const user = db.findUserByEmail(payload.email);
+  if (!user || getPasswordFingerprint(user.passwordHash) !== payload.fp) {
+    return res.status(400).json({ error: invalidMessage });
   }
 
   db.updateUser(user.id, { passwordHash: hashPassword(newPassword) });

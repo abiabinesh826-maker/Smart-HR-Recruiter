@@ -123,7 +123,7 @@ export default function RoleVerification() {
                     {isAdmin ? (
                       <>
                         <li>✓ Candidate Kanban Pipeline & Stage Governance</li>
-                        <li>✓ AI Semantic Resume Screener & Scoring Engine</li>
+                        <li>✓ Rule-Based Resume Screener & Scoring Engine</li>
                         <li>✓ Job Requisitions Studio & Active Openings</li>
                         <li>✓ Recruiter AI Copilot, Interview Kits & Outreach</li>
                       </>

@@ -38,7 +38,7 @@ export default function RecruiterCopilot({ candidates, jobs, onSelectCandidate }
 
       if (lower.includes('top') || lower.includes('best') || lower.includes('candidate')) {
         const top = [...candidates].sort((a,b) => (b.matchScore || 0) - (a.matchScore || 0))[0];
-        reply = `Based on our semantic ATS screening, **${top?.name}** is your highest-scoring candidate with a **${top?.matchScore}% match** for **${top?.role}**. They exhibit strong proficiency in ${(top?.matchDetails?.matchedSkills || []).slice(0, 3).join(', ')}.`;
+        reply = `Based on our rule-based ATS screening, **${top?.name}** is your highest-scoring candidate with a **${top?.matchScore}% match** for **${top?.role}**. They exhibit strong proficiency in ${(top?.matchDetails?.matchedSkills || []).slice(0, 3).join(', ')}.`;
       } else if (lower.includes('job') || lower.includes('role') || lower.includes('opening')) {
         reply = `You currently have **${jobs.length} active requisitions**, with the highest applicant volume on **${jobs[0]?.title}** (${jobs[0]?.applicants || 18} applicants).`;
       } else if (lower.includes('interview') || lower.includes('question')) {
