@@ -238,6 +238,28 @@ export const api = {
       } catch {
         // Local fallback
       }
+    },
+
+    async getProfile(id) {
+      const res = await apiFetch(`/candidates/${encodeURIComponent(id)}/profile`);
+      return readApiResponse(res, 'Unable to load candidate profile.');
+    },
+
+    async downloadResume(id, fallbackName = 'resume') {
+      const res = await apiFetch(`/candidates/${encodeURIComponent(id)}/resume`);
+      if (!res.ok) {
+        const errData = await res.json().catch(() => ({}));
+        throw new Error(errData.error || 'Unable to download resume.');
+      }
+      const blob = await res.blob();
+      const url = window.URL.createObjectURL(blob);
+      const link = document.createElement('a');
+      link.href = url;
+      link.download = fallbackName || 'resume';
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+      window.URL.revokeObjectURL(url);
     }
   },
 
@@ -318,6 +340,22 @@ export const api = {
         throw new Error(data.error || 'Failed to send email.');
       }
       return data;
+    },
+
+    async screenCandidate(candidateId) {
+      const res = await apiFetch('/ai/screen-candidate', {
+        method: 'POST',
+        body: JSON.stringify({ candidateId })
+      });
+      return readApiResponse(res, 'Failed to screen candidate resume.');
+    },
+
+    async extractResumeText(fileData) {
+      const res = await apiFetch('/ai/extract-resume-text', {
+        method: 'POST',
+        body: JSON.stringify(fileData)
+      });
+      return readApiResponse(res, 'Failed to extract text from resume file.');
     }
   },
 

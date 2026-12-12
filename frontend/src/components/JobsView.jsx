@@ -1,14 +1,17 @@
 import React, { useState, useEffect } from 'react';
-import { IconPlus, IconTrash, IconFileSearch } from './icons';
+import { IconPlus, IconTrash, IconFileSearch, IconSparkles } from './icons';
 import { INITIAL_JOBS } from '../data/mockData';
-import { apiFetch } from '../utils/api';
+import { api, apiFetch } from '../utils/api';
 
-export default function JobsView({ onAddJob, onDeleteJob, onSelectJobForScreening }) {
+export default function JobsView({ candidates = [], onAddJob, onDeleteJob, onSelectJobForScreening, onUpdateCandidate }) {
   const [jobs, setJobs] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [showAdd, setShowAdd] = useState(false);
   const [submitting, setSubmitting] = useState(false);
+  const [scanningId, setScanningId] = useState('');
+  const [scanResults, setScanResults] = useState({});
+  const [scanErrors, setScanErrors] = useState({});
 
   const [form, setForm] = useState({
     title: '',
@@ -128,6 +131,27 @@ export default function JobsView({ onAddJob, onDeleteJob, onSelectJobForScreenin
     if (onDeleteJob) onDeleteJob(id);
   };
 
+  const handleScanCandidate = async (candidateId) => {
+    setScanningId(candidateId);
+    setScanErrors(prev => ({ ...prev, [candidateId]: '' }));
+    try {
+      const result = await api.ai.screenCandidate(candidateId);
+      if (result.analysis) {
+        setScanResults(prev => ({ ...prev, [candidateId]: result.analysis }));
+      }
+      if (result.candidate && onUpdateCandidate) {
+        onUpdateCandidate(result.candidate);
+      }
+    } catch (err) {
+      setScanErrors(prev => ({
+        ...prev,
+        [candidateId]: err.message || 'Could not scan candidate resume.'
+      }));
+    } finally {
+      setScanningId('');
+    }
+  };
+
   return (
     <div className="view-container">
       <div className="view-header">
@@ -207,6 +231,55 @@ export default function JobsView({ onAddJob, onDeleteJob, onSelectJobForScreenin
                   </button>
                 </div>
               </div>
+
+              {(() => {
+                const jobCandidates = candidates.filter(
+                  c => c.targetJobId === job.id || (c.role || '').toLowerCase() === (job.title || '').toLowerCase()
+                );
+                if (!jobCandidates.length) return null;
+                return (
+                  <div style={{marginTop: 12, paddingTop: 10, borderTop: '1px solid var(--border-subtle)', display: 'flex', flexDirection: 'column', gap: 8}}>
+                    <span style={{fontSize: '0.75rem', fontWeight: 700, color: 'var(--text-muted)', textTransform: 'uppercase'}}>
+                      Candidates ({jobCandidates.length})
+                    </span>
+                    {jobCandidates.map(cand => {
+                      const scanRes = scanResults[cand.id];
+                      const scanErr = scanErrors[cand.id];
+                      return (
+                        <div key={cand.id} style={{background: 'rgba(15, 23, 42, 0.45)', border: '1px solid var(--border-subtle)', borderRadius: 8, padding: '8px 10px'}}>
+                          <div style={{display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8}}>
+                            <div style={{minWidth: 0}}>
+                              <div style={{fontSize: '0.84rem', fontWeight: 700, color: 'var(--text-main)'}}>{cand.name}</div>
+                              <div style={{fontSize: '0.74rem', color: 'var(--text-muted)'}}>
+                                {cand.matchScore ?? 0}% match • {(cand.stage || 'applied').replace('_', ' ')}
+                              </div>
+                            </div>
+                            <button
+                              type="button"
+                              className="btn-ghost-sm"
+                              disabled={scanningId === cand.id}
+                              onClick={() => handleScanCandidate(cand.id)}
+                              style={{fontSize: '0.74rem', padding: '4px 8px', display: 'inline-flex', alignItems: 'center', gap: 4, flexShrink: 0}}
+                            >
+                              <IconSparkles size={12}/> {scanningId === cand.id ? 'Scanning...' : 'Scan resume'}
+                            </button>
+                          </div>
+                          {scanErr && (
+                            <div style={{fontSize: '0.74rem', color: '#fca5a5', marginTop: 4}}>{scanErr}</div>
+                          )}
+                          {scanRes && (
+                            <div style={{fontSize: '0.74rem', color: 'var(--text-muted)', marginTop: 6, display: 'flex', flexDirection: 'column', gap: 2}}>
+                              <div><strong style={{color: '#34d399'}}>{scanRes.matchScore}% Match</strong> — {scanRes.summary}</div>
+                              <div>Matched: {(scanRes.matchedSkills || []).join(', ') || 'None'}</div>
+                              <div>Missing: {(scanRes.missingSkills || []).join(', ') || 'None'}</div>
+                            </div>
+                          )}
+                        </div>
+                      );
+                    })}
+                  </div>
+                );
+              })()}
             </div>
           ))}
         </div>

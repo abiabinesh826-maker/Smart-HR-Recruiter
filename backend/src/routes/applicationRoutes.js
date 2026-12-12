@@ -43,20 +43,41 @@ router.post('/apply', requireRole('user', 'candidate'), (req, res) => {
       .find(candidate => candidate.email === user.email && candidate.targetJobId === jobId);
 
     if (!existingCand) {
+      const savedProfile = db.getCandidateProfile(req.user.id);
+      const profileSkills = Array.isArray(savedProfile?.profile?.skills)
+        ? savedProfile.profile.skills.map(s => String(s).trim()).filter(Boolean)
+        : [];
+      const profileSkillsLower = new Set(profileSkills.map(s => s.toLowerCase()));
+      const requiredSkills = Array.isArray(job.skillsRequired)
+        ? job.skillsRequired.map(s => String(s).trim()).filter(Boolean)
+        : [];
+
+      let matchScore = 0;
+      let matchedSkills = [];
+      let missingSkills = [...requiredSkills];
+      let summary = 'Profile incomplete: no skills added yet.';
+
+      if (profileSkills.length > 0 && requiredSkills.length > 0) {
+        matchedSkills = requiredSkills.filter(skill => profileSkillsLower.has(skill.toLowerCase()));
+        missingSkills = requiredSkills.filter(skill => !profileSkillsLower.has(skill.toLowerCase()));
+        matchScore = Math.round((matchedSkills.length / requiredSkills.length) * 100);
+        summary = `Matched ${matchedSkills.length} of ${requiredSkills.length} required skills from candidate profile.`;
+      }
+
       db.createCandidate({
         name: user.name,
         email: user.email,
         role: job.title,
         targetJobId: jobId,
         stage: 'applied',
-        matchScore: 85,
+        matchScore,
         experience: 'Applied via Candidate Portal',
         education: '',
         notes: 'Submitted application from self-service portal.',
         matchDetails: {
-          matchedSkills: (job.skillsRequired || []).slice(0, 3),
-          missingSkills: [],
-          summary: 'Application submitted directly by candidate.'
+          matchedSkills,
+          missingSkills,
+          summary
         }
       });
     }
@@ -78,6 +99,7 @@ router.patch('/:id/status', requireRole('admin', 'recruiter'), (req, res) => {
     'Under Review',
     'Interview Scheduled',
     'Offer Extended',
+    'Hired',
     'Rejected'
   ];
   const { status } = req.body || {};

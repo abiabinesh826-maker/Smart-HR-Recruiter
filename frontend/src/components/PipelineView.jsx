@@ -1,7 +1,7 @@
 import React, { useState, useEffect } from 'react';
-import { IconMail, IconMapPin } from './icons';
+import { IconMail, IconMapPin, IconSparkles } from './icons';
 import { INITIAL_CANDIDATES } from '../data/mockData';
-import { apiFetch } from '../utils/api';
+import { api, apiFetch } from '../utils/api';
 
 const STAGES = [
   { id: 'applied', label: 'Applied', color: '#64748b' },
@@ -26,6 +26,7 @@ export default function PipelineView({
   candidates: propCandidates,
   jobs = [],
   onUpdateCandidateStage,
+  onUpdateCandidate,
   onSelectCandidate,
   onOpenEmailWithCandidate,
   selectedJobFilter = 'all',
@@ -34,6 +35,7 @@ export default function PipelineView({
   const [candidates, setCandidates] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
+  const [scanningId, setScanningId] = useState('');
   const [jobFilter, setJobFilter] = useState(selectedJobFilter || 'all');
 
   const currentFilter = setSelectedJobFilter ? selectedJobFilter : jobFilter;
@@ -69,13 +71,13 @@ export default function PipelineView({
     loadCandidates();
   }, []);
 
-  // Keep local candidate notes synced when parent list updates
+  // Keep local candidate notes and match details synced when parent list updates
   useEffect(() => {
     if (!Array.isArray(propCandidates) || propCandidates.length === 0) return;
     setCandidates(prev =>
       prev.map(c => {
         const updated = propCandidates.find(p => p.id === c.id);
-        return updated ? { ...c, notes: updated.notes } : c;
+        return updated ? { ...c, notes: updated.notes, matchScore: updated.matchScore, matchDetails: updated.matchDetails } : c;
       })
     );
   }, [propCandidates]);
@@ -122,6 +124,28 @@ export default function PipelineView({
       setSelectedJobFilter(val);
     } else {
       setJobFilter(val);
+    }
+  };
+
+  const handleScanCandidate = async (candidateId) => {
+    setError('');
+    setScanningId(candidateId);
+    try {
+      const result = await api.ai.screenCandidate(candidateId);
+      if (result.candidate) {
+        setCandidates(prev => {
+          const nextList = prev.map(c => c.id === candidateId ? { ...c, ...result.candidate } : c);
+          localStorage.setItem('smarthr_candidates', JSON.stringify(nextList));
+          return nextList;
+        });
+        if (onUpdateCandidate) {
+          onUpdateCandidate(result.candidate);
+        }
+      }
+    } catch (err) {
+      setError(err.message || 'Could not scan candidate resume.');
+    } finally {
+      setScanningId('');
     }
   };
 
@@ -234,6 +258,16 @@ export default function PipelineView({
                               <option key={option.id} value={option.id}>{option.label}</option>
                             ))}
                           </select>
+                          <button
+                            className="btn-card-email"
+                            type="button"
+                            aria-label={`Scan resume for ${candidate.name || 'candidate'}`}
+                            title="Scan resume"
+                            disabled={scanningId === candidate.id}
+                            onClick={() => handleScanCandidate(candidate.id)}
+                          >
+                            {scanningId === candidate.id ? '...' : <IconSparkles size={14} />}
+                          </button>
                           <button
                             className="btn-card-email"
                             type="button"

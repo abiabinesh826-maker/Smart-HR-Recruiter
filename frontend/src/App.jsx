@@ -161,6 +161,27 @@ function MainApp() {
     }
   };
 
+  const handleUpdateCandidateMatch = (updatedCand) => {
+    if (!updatedCand?.id) return;
+    setCandidates(prev => {
+      const updated = prev.map(c => c.id === updatedCand.id ? { ...c, ...updatedCand } : c);
+      try {
+        const saved = localStorage.getItem('smarthr_candidates');
+        const list = saved ? JSON.parse(saved) : updated;
+        if (Array.isArray(list)) {
+          const nextSaved = list.map(c => c.id === updatedCand.id ? { ...c, ...updatedCand } : c);
+          localStorage.setItem('smarthr_candidates', JSON.stringify(nextSaved));
+        }
+      } catch {
+        // Ignore storage errors
+      }
+      return updated;
+    });
+    if (selectedCandidate && selectedCandidate.id === updatedCand.id) {
+      setSelectedCandidate(prev => ({ ...prev, ...updatedCand }));
+    }
+  };
+
   const handleOpenEmailWithCandidate = (cand) => {
     setPreselectedCandidateForEmail(cand);
     setActiveTab('emails');
@@ -258,7 +279,7 @@ function MainApp() {
           onLogout={() => {
             sessionStorage.removeItem('smarthr_active_view');
             authService.logout('admin');
-            navigate('/admin/login');
+            navigate('/');
           }}
           onSwitchToUser={async () => {
             await authService.switchRole('user', 'admin');
@@ -293,9 +314,11 @@ function MainApp() {
             {activeTab === 'jobs' && (
               <JobsView
                 jobs={jobs}
+                candidates={candidates}
                 onAddJob={handleAddJob}
                 onDeleteJob={handleDeleteJob}
                 onSelectJobForScreening={handleSelectJobForScreening}
+                onUpdateCandidate={handleUpdateCandidateMatch}
               />
             )}
 
@@ -304,6 +327,7 @@ function MainApp() {
                 candidates={filteredCandidates}
                 jobs={jobs}
                 onUpdateCandidateStage={handleUpdateCandidateStage}
+                onUpdateCandidate={handleUpdateCandidateMatch}
                 onSelectCandidate={setSelectedCandidate}
                 onOpenEmailWithCandidate={handleOpenEmailWithCandidate}
                 selectedJobFilter={selectedJobFilter}
@@ -314,8 +338,10 @@ function MainApp() {
             {activeTab === 'screener' && (
               <ResumeScreenerView
                 jobs={jobs}
+                candidates={candidates}
                 preselectedJobId={preselectedJobId}
                 onAddCandidate={handleAddCandidate}
+                onUpdateCandidate={handleUpdateCandidateMatch}
                 onNavigateTab={setActiveTab}
               />
             )}
@@ -361,6 +387,7 @@ function MainApp() {
             onClose={() => setSelectedCandidate(null)}
             onUpdateStage={handleUpdateCandidateStage}
             onUpdateNotes={handleUpdateCandidateNotes}
+            onUpdateCandidate={handleUpdateCandidateMatch}
             onOpenEmail={(cand) => {
               setSelectedCandidate(null);
               handleOpenEmailWithCandidate(cand);

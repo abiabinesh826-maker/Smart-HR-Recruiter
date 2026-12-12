@@ -2,6 +2,39 @@ import React, { useState } from 'react';
 import { IconBot, IconSend, IconSparkles } from './icons';
 import { api } from '../utils/api';
 
+// Render **bold**, line breaks, and numbered lines safely into React elements
+function renderInlineBold(line) {
+  const parts = String(line).split(/(\*\*[^*]+\*\*)/g);
+  return parts.map((part, i) => {
+    if (part.startsWith('**') && part.endsWith('**') && part.length > 4) {
+      return <strong key={i}>{part.slice(2, -2)}</strong>;
+    }
+    return <React.Fragment key={i}>{part}</React.Fragment>;
+  });
+}
+
+function renderFormattedText(text) {
+  const lines = String(text || '').split('\n');
+  return lines.map((line, idx) => {
+    const trimmed = line.trim();
+    const isNumbered = /^\d+\.\s+/.test(trimmed);
+    if (!trimmed) {
+      return <div key={idx} style={{ height: 6 }} />;
+    }
+    return (
+      <div
+        key={idx}
+        style={{
+          marginTop: idx === 0 ? 0 : 2,
+          paddingLeft: isNumbered ? 6 : 0
+        }}
+      >
+        {renderInlineBold(line)}
+      </div>
+    );
+  });
+}
+
 export default function RecruiterCopilot({ candidates, jobs, onSelectCandidate }) {
   const [messages, setMessages] = useState([
     {
@@ -104,7 +137,7 @@ export default function RecruiterCopilot({ candidates, jobs, onSelectCandidate }
                     whiteSpace: 'pre-line'
                   }}
                 >
-                  {m.text}
+                  {renderFormattedText(m.text)}
                 </div>
               </div>
             ))}
@@ -117,7 +150,12 @@ export default function RecruiterCopilot({ candidates, jobs, onSelectCandidate }
 
           {/* Quick suggestions */}
           <div style={{display: 'flex', gap: 6, overflowX: 'auto', paddingBottom: 8}}>
-            {['Who is our top candidate?', 'Summarize active jobs', 'Suggest interview questions'].map((p, i) => (
+            {[
+              'Who is the best match for Machine Learning Engineer?',
+              'Show candidates in screen stage',
+              'Who applied for Senior Full Stack Engineer?',
+              'How many open jobs are there?'
+            ].map((p, i) => (
               <button 
                 key={i} 
                 className="skill-chip-small" 

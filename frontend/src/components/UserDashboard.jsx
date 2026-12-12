@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { useLocation, useNavigate } from '../router';
 import { authService } from '../utils/authService';
 import { api } from '../utils/api';
@@ -25,6 +25,28 @@ export default function UserDashboard({ jobs }) {
   const [applicationsLoading, setApplicationsLoading] = useState(true);
   const [applyingJobId, setApplyingJobId] = useState('');
   const [error, setError] = useState('');
+  const [menuOpen, setMenuOpen] = useState(false);
+  const menuRef = useRef(null);
+
+  useEffect(() => {
+    if (!menuOpen) return;
+    const handleClickOutside = (event) => {
+      if (menuRef.current && !menuRef.current.contains(event.target)) {
+        setMenuOpen(false);
+      }
+    };
+    const handleKeyDown = (event) => {
+      if (event.key === 'Escape') {
+        setMenuOpen(false);
+      }
+    };
+    document.addEventListener('mousedown', handleClickOutside);
+    document.addEventListener('keydown', handleKeyDown);
+    return () => {
+      document.removeEventListener('mousedown', handleClickOutside);
+      document.removeEventListener('keydown', handleKeyDown);
+    };
+  }, [menuOpen]);
 
   useEffect(() => {
     let active = true;
@@ -66,7 +88,7 @@ export default function UserDashboard({ jobs }) {
 
   const handleLogout = () => {
     authService.logout('user');
-    navigate('/login');
+    navigate('/');
   };
 
   const renderJob = (job) => (
@@ -135,8 +157,58 @@ export default function UserDashboard({ jobs }) {
           <span className="brand-text">SMART HR <span className="portal-tag">CANDIDATE PORTAL</span></span>
         </div>
         <div className="user-header-right">
-          <div className="user-avatar-circle" aria-label={`${currentUser?.name || 'Candidate'} avatar`}>
-            {currentUser?.avatar || currentUser?.name?.charAt(0) || 'U'}
+          <div className="user-menu-wrap" ref={menuRef}>
+            <button
+              type="button"
+              className="user-avatar-circle"
+              aria-label={`${currentUser?.name || 'Candidate'} menu`}
+              aria-expanded={menuOpen}
+              aria-haspopup="menu"
+              onClick={() => setMenuOpen(prev => !prev)}
+            >
+              {currentUser?.avatar || currentUser?.name?.charAt(0) || 'U'}
+            </button>
+            {menuOpen && (
+              <div className="user-dropdown-menu" role="menu">
+                <div className="user-dropdown-header">
+                  <div className="user-dropdown-name">{currentUser?.name || 'Candidate'}</div>
+                  <div className="user-dropdown-email">{currentUser?.email || ''}</div>
+                </div>
+                <button
+                  type="button"
+                  className="user-dropdown-item"
+                  role="menuitem"
+                  onClick={() => {
+                    setMenuOpen(false);
+                    navigate('/user/profile');
+                  }}
+                >
+                  My Profile
+                </button>
+                <button
+                  type="button"
+                  className="user-dropdown-item"
+                  role="menuitem"
+                  onClick={() => {
+                    setMenuOpen(false);
+                    navigate('/user/settings');
+                  }}
+                >
+                  Account Settings
+                </button>
+                <button
+                  type="button"
+                  className="user-dropdown-logout"
+                  role="menuitem"
+                  onClick={() => {
+                    setMenuOpen(false);
+                    handleLogout();
+                  }}
+                >
+                  <IconLogOut size={14} /> Log out
+                </button>
+              </div>
+            )}
           </div>
           <span className="candidate-account-name">{currentUser?.name || 'Candidate'}</span>
           <button className="btn-portal-logout" onClick={handleLogout}>

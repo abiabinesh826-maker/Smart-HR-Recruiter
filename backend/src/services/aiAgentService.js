@@ -170,38 +170,76 @@ export class AiAgentService {
 
     if (!cleanMsg) {
       return {
-        reply: "I am ready to help. You can ask me to rank your candidates, summarize open requisitions, or suggest STAR interview questions."
+        reply: "I am ready to help. You can ask me about a candidate by name, top matches for a job, candidates in a stage, open jobs, interview questions, or email drafts."
       };
     }
 
+    const findMatchingCandidates = (text) => {
+      const lowerText = text.toLowerCase();
+      // 1. Full name whole-word match
+      const exactMatches = candidates.filter(c => c.name && hasWholeWord(text, c.name));
+      if (exactMatches.length > 0) return exactMatches;
+
+      // 2. If user typed a short name / partial full name (e.g. "janani m")
+      if (lowerText.length >= 3) {
+        const partialMatches = candidates.filter(c => {
+          const candName = (c.name || '').toLowerCase().trim();
+          return candName && (candName === lowerText || candName.includes(lowerText) || hasWholeWord(candName, lowerText));
+        });
+        if (partialMatches.length > 0) return partialMatches;
+      }
+
+      // 3. First name whole-word match inside a longer sentence
+      return candidates.filter(c => {
+        const firstPart = (c.name || '').trim().split(/\s+/)[0];
+        return firstPart && firstPart.length >= 3 && hasWholeWord(text, firstPart);
+      });
+    };
+
+    const formatCandidateDetails = (c) => {
+      const skills = (c.matchDetails?.matchedSkills || []).join(', ') || 'None listed yet';
+      const applied = c.appliedDate || 'Not recorded';
+      return [
+        `**${c.name}**`,
+        `• Role: ${c.role || 'Candidate'}`,
+        `• Stage: ${(c.stage || 'applied').replace('_', ' ')}`,
+        `• Match Score: ${c.matchScore ?? 0}%`,
+        `• Matched Skills: ${skills}`,
+        `• Applied Date: ${applied}`
+      ].join('\n');
+    };
+
     // 1) Offer letter or email draft for a named candidate
     const wantsEmail = ['offer', 'letter', 'email', 'draft', 'invite'].some(w => hasWholeWord(cleanMsg, w));
-    if (wantsEmail) {
-      const matchedCandidate = candidates.find(c => c.name && hasWholeWord(cleanMsg, c.name));
-      if (!matchedCandidate) {
+    if (wantsEmail && !['stage', 'candidates', 'in'].every(w => hasWholeWord(cleanMsg, w))) {
+      const matchedList = findMatchingCandidates(cleanMsg);
+      if (matchedList.length > 0) {
+        const matchedCandidate = matchedList[0];
+        const templateType = (hasWholeWord(cleanMsg, 'offer') || hasWholeWord(cleanMsg, 'letter'))
+          ? 'offer_letter'
+          : (hasWholeWord(cleanMsg, 'invite') || hasWholeWord(cleanMsg, 'interview'))
+            ? 'interview_invite'
+            : 'rejection';
+        const candJob = jobs.find(j => j.id === matchedCandidate.targetJobId) || null;
+        const email = AiAgentService.generateEmail({
+          templateType,
+          candidate: matchedCandidate,
+          job: candJob
+        });
+        return {
+          reply: `**Subject:** ${email.subject}\n\n${email.body}`
+        };
+      }
+      if (!hasWholeWord(cleanMsg, 'stage') && !hasWholeWord(cleanMsg, 'candidates')) {
         return {
           reply: "I could not find a candidate with that name in the pipeline. Please check the candidate's full name and try again."
         };
       }
-      const templateType = (hasWholeWord(cleanMsg, 'offer') || hasWholeWord(cleanMsg, 'letter'))
-        ? 'offer_letter'
-        : (hasWholeWord(cleanMsg, 'invite') || hasWholeWord(cleanMsg, 'interview'))
-          ? 'interview_invite'
-          : 'rejection';
-      const candJob = jobs.find(j => j.id === matchedCandidate.targetJobId) || null;
-      const email = AiAgentService.generateEmail({
-        templateType,
-        candidate: matchedCandidate,
-        job: candJob
-      });
-      return {
-        reply: `**Subject:** ${email.subject}\n\n${email.body}`
-      };
     }
 
     // 2) Interview questions for a role
     const wantsQuestions = ['interview', 'question', 'questions', 'rubric', 'star', 'system design'].some(w => hasWholeWord(cleanMsg, w));
-    if (wantsQuestions) {
+    if (wantsQuestions && !hasWholeWord(cleanMsg, 'stage') && !hasWholeWord(cleanMsg, 'candidates')) {
       const matchedJob = findBestMatchingJob(cleanMsg, jobs);
       if (!matchedJob) {
         return {
@@ -215,7 +253,21 @@ export class AiAgentService {
       };
     }
 
-    // 3) Best / top match
+    // 3) How to support or help a candidate
+    const wantsSupport = ['support', 'help', 'guide', 'coach', 'prepare', 'tips'].some(w => hasWholeWord(cleanMsg, w));
+    if (wantsSupport && (hasWholeWord(cleanMsg, 'candidate') || hasWholeWord(cleanMsg, 'applicant') || findMatchingCandidates(cleanMsg).length > 0)) {
+      return {
+        reply: [
+          '**Practical ways to support a candidate:**',
+          '1. **Share clear expectations:** Send the role skills and interview format ahead of time.',
+          '2. **Highlight skill gaps early:** Point out missing required skills so they can prepare relevant examples.',
+          '3. **Keep timelines transparent:** Update their pipeline stage promptly so their Candidate Portal reflects progress.',
+          '4. **Give structured feedback:** Use the Interview Kit rubrics to share actionable next steps.'
+        ].join('\n')
+      };
+    }
+
+    // 4) Best / top match
     const wantsMatch = ['top', 'best', 'match', 'rank', 'highest'].some(w => hasWholeWord(cleanMsg, w));
     if (wantsMatch) {
       const matchedJob = findBestMatchingJob(cleanMsg, jobs);
@@ -250,12 +302,54 @@ export class AiAgentService {
       const topCand = sorted[0];
       const topThree = sorted.slice(0, 3).map(c => `• **${c.name}** (${c.matchScore}% match for *${c.role}*)`).join('\n');
       return {
-        reply: `Here are your top-ranking candidates across the current talent pool:\n\n${topThree}\n\n**${topCand?.name}** leads the pipeline with a **${topCand?.matchScore}% skill match**, verified strengths in ${(topCand?.matchDetails?.matchedSkills || []).join(', ')}, and ${topCand?.experience || 'deep experience'}. Would you like me to draft an interview invite?`
+        reply: `Here are your top-ranking candidates across the current talent pool:\n\n${topThree}\n\n**${topCand?.name}** leads the pipeline with a **${topCand?.matchScore}% skill match**, verified strengths in ${(topCand?.matchDetails?.matchedSkills || []).join(', ')}, and ${topCand?.experience || 'deep experience'}.`
       };
     }
 
-    // 4) Pipeline summary
-    const wantsPipeline = ['pipeline', 'stage', 'stages', 'funnel', 'summary'].some(w => hasWholeWord(cleanMsg, w));
+    // 5) Who applied for a given job
+    const wantsApplicants = ['applied', 'applicants', 'applicant', 'who'].some(w => hasWholeWord(cleanMsg, w));
+    if (wantsApplicants && !hasWholeWord(cleanMsg, 'stage')) {
+      const matchedJob = findBestMatchingJob(cleanMsg, jobs);
+      if (matchedJob) {
+        const jobCandidates = candidates.filter(
+          c => c.targetJobId === matchedJob.id || (c.role || '').toLowerCase() === (matchedJob.title || '').toLowerCase()
+        );
+        if (jobCandidates.length === 0) {
+          return { reply: `No candidates have applied for **${matchedJob.title}** yet.` };
+        }
+        const list = jobCandidates.map(
+          (c, idx) => `${idx + 1}. **${c.name}** — ${(c.stage || 'applied').replace('_', ' ')} (${c.matchScore ?? 0}% match)`
+        ).join('\n');
+        return {
+          reply: `Candidates who applied for **${matchedJob.title}** (${jobCandidates.length}):\n\n${list}`
+        };
+      }
+    }
+
+    // 6) Candidates in a given stage
+    const stageMap = [
+      { words: ['hired'], id: 'hired', label: 'Hired' },
+      { words: ['offer'], id: 'offer', label: 'Offer Extended' },
+      { words: ['technical', 'interview'], id: 'technical_interview', label: 'Technical Interview' },
+      { words: ['screen', 'screened', 'screening'], id: 'screen', label: 'Screened' },
+      { words: ['applied'], id: 'applied', label: 'Applied' }
+    ];
+    const matchedStage = stageMap.find(s => s.words.some(w => hasWholeWord(cleanMsg, w)));
+    if (matchedStage && (hasWholeWord(cleanMsg, 'stage') || hasWholeWord(cleanMsg, 'candidates') || hasWholeWord(cleanMsg, 'candidate') || hasWholeWord(cleanMsg, 'who') || hasWholeWord(cleanMsg, 'in'))) {
+      const inStage = candidates.filter(c => c.stage === matchedStage.id);
+      if (inStage.length === 0) {
+        return { reply: `There are currently no candidates in the **${matchedStage.label}** stage.` };
+      }
+      const list = inStage.map(
+        (c, idx) => `${idx + 1}. **${c.name}** — ${c.role || 'Candidate'} (${c.matchScore ?? 0}% match)`
+      ).join('\n');
+      return {
+        reply: `Candidates in **${matchedStage.label}** stage (${inStage.length}):\n\n${list}`
+      };
+    }
+
+    // 7) Pipeline summary
+    const wantsPipeline = ['pipeline', 'funnel', 'summary', 'stages'].some(w => hasWholeWord(cleanMsg, w));
     if (wantsPipeline) {
       const offers = candidates.filter(c => c.stage === 'offer' || c.stage === 'hired').length;
       const tech = candidates.filter(c => c.stage === 'technical_interview').length;
@@ -265,19 +359,31 @@ export class AiAgentService {
       };
     }
 
-    // 5) Jobs list
-    const wantsJobs = ['job', 'jobs', 'requisition', 'requisitions', 'opening', 'openings', 'role', 'roles'].some(w => hasWholeWord(cleanMsg, w));
+    // 8) Number of open jobs / Jobs list
+    const wantsJobs = ['job', 'jobs', 'requisition', 'requisitions', 'opening', 'openings', 'role', 'roles', 'open', 'positions'].some(w => hasWholeWord(cleanMsg, w));
     if (wantsJobs) {
       const active = jobs.filter(j => j.status === 'Active');
       const jobsList = active.map(j => `• **${j.title}** (${j.department} · ${j.applicants || 0} applicants)`).join('\n');
       return {
-        reply: `You currently have **${active.length} active requisitions** open:\n\n${jobsList}\n\nTotal applicants processed across all pipelines: **${jobs.reduce((s, j) => s + (j.applicants || 0), 0)} candidates**.`
+        reply: `You currently have **${active.length} open jobs** (active requisitions):\n\n${jobsList}\n\nTotal applicants processed across all pipelines: **${jobs.reduce((s, j) => s + (j.applicants || 0), 0)} candidates**.`
       };
     }
 
-    // 6) Default reply
+    // 9) Named candidate lookup (details of a candidate by name)
+    const namedCandidates = findMatchingCandidates(cleanMsg);
+    if (namedCandidates.length > 0) {
+      if (namedCandidates.length === 1) {
+        return { reply: formatCandidateDetails(namedCandidates[0]) };
+      }
+      const blocks = namedCandidates.map(formatCandidateDetails).join('\n\n');
+      return {
+        reply: `Found **${namedCandidates.length}** matching candidates:\n\n${blocks}`
+      };
+    }
+
+    // 10) Default reply with list of supported questions
     return {
-      reply: `I analyzed your talent dataset containing **${candidates.length} candidates** and **${jobs.length} requisitions**.\n\nI can help you with:\n1. **Candidate Skill Matching** — "Who is the best match for Machine Learning Engineer?"\n2. **Interview Prep** — "Give me system design questions for senior full stack."\n3. **Outreach Letters** — "Draft an offer letter for Priya Dharshini."\n4. **Hiring Velocity** — "Show pipeline summary."`
+      reply: `I could not match that question yet. Here is what I can answer for you across **${candidates.length} candidates** and **${jobs.length} jobs**:\n\n1. **Candidate Details** — Type a candidate name (e.g., "Priya Dharshini")\n2. **Best Match for a Role** — "Who is the best match for Machine Learning Engineer?"\n3. **Stage Lookup** — "Show candidates in screen stage"\n4. **Job Applicants** — "Who applied for Senior Full Stack Engineer?"\n5. **Open Jobs Count** — "How many open jobs are there?"\n6. **Interview Prep** — "Give me system design questions for senior full stack."\n7. **Outreach Letters** — "Draft an offer letter for Priya Dharshini."\n8. **Support Tips & Pipeline** — "How to support a candidate?" or "Show pipeline summary."`
     };
   }
 
