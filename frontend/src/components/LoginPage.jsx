@@ -113,7 +113,7 @@ export default function LoginPage({ adminMode = false }) {
           )}
         </form>
 
-        {/* Quick demo bar */}
+        {/* Quick demo bar
         <div className="auth-demo-bar">
           <span className="auth-demo-label">Quick Demo Login</span>
           <div className="auth-demo-btns">
@@ -127,7 +127,7 @@ export default function LoginPage({ adminMode = false }) {
               </button>
             )}
           </div>
-        </div>
+        </div> */}
       </div>
     </div>
   );

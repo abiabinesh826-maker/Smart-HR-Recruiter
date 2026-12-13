@@ -1,11 +1,11 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { useLocation, useNavigate } from '../router';
 import { authService } from '../utils/authService';
 import { api } from '../utils/api';
 import CandidateProfile from './CandidateProfile';
 import {
   IconAiMaskLogo, IconBriefcase, IconCheckCircle, IconClock,
-  IconLogOut, IconPlus, IconSparkles
+  IconLogOut, IconPlus
 } from './icons';
 
 const CANDIDATE_NAV = [
@@ -21,10 +21,36 @@ export default function UserDashboard({ jobs }) {
   const navigate = useNavigate();
   const location = useLocation();
   const currentUser = authService.getCurrentUser('user');
+  const isRecruiterPreview = ['admin', 'recruiter'].includes(
+    String(currentUser?.dbRole || currentUser?.role || '').toLowerCase()
+  );
   const [applications, setApplications] = useState([]);
   const [applicationsLoading, setApplicationsLoading] = useState(true);
   const [applyingJobId, setApplyingJobId] = useState('');
+  const [switchingBack, setSwitchingBack] = useState(false);
   const [error, setError] = useState('');
+  const [menuOpen, setMenuOpen] = useState(false);
+  const menuRef = useRef(null);
+
+  useEffect(() => {
+    if (!menuOpen) return;
+    const handleClickOutside = (event) => {
+      if (menuRef.current && !menuRef.current.contains(event.target)) {
+        setMenuOpen(false);
+      }
+    };
+    const handleKeyDown = (event) => {
+      if (event.key === 'Escape') {
+        setMenuOpen(false);
+      }
+    };
+    document.addEventListener('mousedown', handleClickOutside);
+    document.addEventListener('keydown', handleKeyDown);
+    return () => {
+      document.removeEventListener('mousedown', handleClickOutside);
+      document.removeEventListener('keydown', handleKeyDown);
+    };
+  }, [menuOpen]);
 
   useEffect(() => {
     let active = true;
@@ -66,7 +92,20 @@ export default function UserDashboard({ jobs }) {
 
   const handleLogout = () => {
     authService.logout('user');
-    navigate('/login');
+    navigate('/');
+  };
+
+  const handleBackToRecruiter = async () => {
+    setError('');
+    setSwitchingBack(true);
+    try {
+      await authService.switchRole('admin', 'user');
+      navigate('/admin/dashboard');
+    } catch (switchErr) {
+      setError(switchErr.message || 'Unable to switch back to Recruiter Portal.');
+    } finally {
+      setSwitchingBack(false);
+    }
   };
 
   const renderJob = (job) => (
@@ -87,7 +126,8 @@ export default function UserDashboard({ jobs }) {
         <span className="exp-hint">{job.experience || 'Experience varies'}</span>
         <button
           className="btn-quick-apply"
-          disabled={applyingJobId === job.id}
+          disabled={isRecruiterPreview || applyingJobId === job.id}
+          title={isRecruiterPreview ? 'Not available in preview mode' : ''}
           onClick={() => handleApply(job.id)}
         >
           <IconPlus size={14} /> {applyingJobId === job.id ? 'Applying...' : 'Apply'}
@@ -129,14 +169,77 @@ export default function UserDashboard({ jobs }) {
 
   return (
     <div className="candidate-app-root">
+      {isRecruiterPreview && (
+        <div className="preview-mode-banner" role="status">
+          <span>Preview mode: you are viewing the candidate portal as a recruiter.</span>
+          <button
+            type="button"
+            className="btn-preview-back"
+            disabled={switchingBack}
+            onClick={handleBackToRecruiter}
+          >
+            {switchingBack ? 'Switching...' : 'Back to Recruiter Portal'}
+          </button>
+        </div>
+      )}
       <header className="user-dash-header">
         <div className="user-brand-logo">
           <IconAiMaskLogo size={36} />
           <span className="brand-text">SMART HR <span className="portal-tag">CANDIDATE PORTAL</span></span>
         </div>
         <div className="user-header-right">
-          <div className="user-avatar-circle" aria-label={`${currentUser?.name || 'Candidate'} avatar`}>
-            {currentUser?.avatar || currentUser?.name?.charAt(0) || 'U'}
+          <div className="user-menu-wrap" ref={menuRef}>
+            <button
+              type="button"
+              className="user-avatar-circle"
+              aria-label={`${currentUser?.name || 'Candidate'} menu`}
+              aria-expanded={menuOpen}
+              aria-haspopup="menu"
+              onClick={() => setMenuOpen(prev => !prev)}
+            >
+              {currentUser?.avatar || currentUser?.name?.charAt(0) || 'U'}
+            </button>
+            {menuOpen && (
+              <div className="user-dropdown-menu" role="menu">
+                <div className="user-dropdown-header">
+                  <div className="user-dropdown-name">{currentUser?.name || 'Candidate'}</div>
+                  <div className="user-dropdown-email">{currentUser?.email || ''}</div>
+                </div>
+                <button
+                  type="button"
+                  className="user-dropdown-item"
+                  role="menuitem"
+                  onClick={() => {
+                    setMenuOpen(false);
+                    navigate('/user/profile');
+                  }}
+                >
+                  My Profile
+                </button>
+                <button
+                  type="button"
+                  className="user-dropdown-item"
+                  role="menuitem"
+                  onClick={() => {
+                    setMenuOpen(false);
+                    navigate('/user/settings');
+                  }}
+                >
+                  Account Settings
+                </button>
+                <button
+                  type="button"
+                  className="user-dropdown-logout"
+                  role="menuitem"
+                  onClick={() => {
+                    setMenuOpen(false);
+                    handleLogout();
+                  }}
+                >
+                  <IconLogOut size={14} /> Log out
+                </button>
+              </div>
+            )}
           </div>
           <span className="candidate-account-name">{currentUser?.name || 'Candidate'}</span>
           <button className="btn-portal-logout" onClick={handleLogout}>
@@ -180,7 +283,9 @@ export default function UserDashboard({ jobs }) {
               <div className="candidate-account-details">
                 <strong>{currentUser?.name}</strong>
                 <span>{currentUser?.email}</span>
-                <span>Account type: Candidate</span>
+                <span>
+                  Account type: {isRecruiterPreview ? 'Recruiter (previewing candidate view)' : 'Candidate'}
+                </span>
               </div>
               <button className="btn-portal-logout" onClick={handleLogout}>
                 <IconLogOut size={15} /> Log out
@@ -229,7 +334,7 @@ export default function UserDashboard({ jobs }) {
           {section === '/user/dashboard' && (
             <>
               <section className="user-hero-card">
-                <div className="hero-pill"><IconSparkles size={14} /> Candidate dashboard</div>
+                <div className="hero-pill">Candidate dashboard</div>
                 <div className="user-hero-text">
                   <h1>Welcome{currentUser?.name ? `, ${currentUser.name}` : ''}</h1>
                   <p>Track applications, manage your profile, and discover open roles.</p>

@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { IconX, IconMail } from './icons';
-import { apiFetch } from '../utils/api';
+import { api, apiFetch } from '../utils/api';
 
 export default function CandidateModal({
   candidate,
@@ -8,6 +8,7 @@ export default function CandidateModal({
   onClose,
   onUpdateStage,
   onUpdateNotes,
+  onUpdateCandidate,
   onOpenEmail
 }) {
   const [notes, setNotes] = useState(candidate?.notes || '');
@@ -15,6 +16,13 @@ export default function CandidateModal({
   const [savedSuccess, setSavedSuccess] = useState(false);
   const [savingNotes, setSavingNotes] = useState(false);
   const [error, setError] = useState('');
+  const [profileData, setProfileData] = useState(null);
+  const [resumeInfo, setResumeInfo] = useState(null);
+  const [profileLoading, setProfileLoading] = useState(false);
+  const [downloadingResume, setDownloadingResume] = useState(false);
+  const [scanning, setScanning] = useState(false);
+  const [scanError, setScanError] = useState('');
+  const [scanSummary, setScanSummary] = useState('');
 
   
   useEffect(() => {
@@ -23,19 +31,33 @@ export default function CandidateModal({
       setCurrentStage(candidate.stage || 'applied');
       setError('');
       setSavedSuccess(false);
+      setScanError('');
+      setScanSummary(candidate.matchDetails?.summary || '');
+      setProfileData(null);
+      setResumeInfo(null);
+      setProfileLoading(true);
 
-      // fetch latest candidate details from backend
+      // fetch latest candidate details and profile/resume from backend
       const fetchLatest = async () => {
         try {
-          const res = await apiFetch(`/candidates/${candidate.id}`);
-          if (res.ok) {
-            const data = await res.json();
+          const [candRes, profRes] = await Promise.all([
+            apiFetch(`/candidates/${candidate.id}`).catch(() => null),
+            api.candidates.getProfile(candidate.id).catch(() => null)
+          ]);
+          if (candRes && candRes.ok) {
+            const data = await candRes.json();
             if (data.candidate && data.candidate.notes !== undefined) {
               setNotes(data.candidate.notes);
             }
           }
+          if (profRes) {
+            setProfileData(profRes.profile || null);
+            setResumeInfo(profRes.resume || null);
+          }
         } catch {
           // keep existing notes
+        } finally {
+          setProfileLoading(false);
         }
       };
 
@@ -97,6 +119,36 @@ export default function CandidateModal({
     }
   };
 
+  const handleDownloadResume = async () => {
+    setScanError('');
+    setDownloadingResume(true);
+    try {
+      await api.candidates.downloadResume(candidate.id, resumeInfo?.name || 'resume');
+    } catch (err) {
+      setScanError(err.message || 'Could not download resume.');
+    } finally {
+      setDownloadingResume(false);
+    }
+  };
+
+  const handleScanResume = async () => {
+    setScanError('');
+    setScanning(true);
+    try {
+      const result = await api.ai.screenCandidate(candidate.id);
+      if (result.analysis?.summary) {
+        setScanSummary(result.analysis.summary);
+      }
+      if (result.candidate && onUpdateCandidate) {
+        onUpdateCandidate(result.candidate);
+      }
+    } catch (err) {
+      setScanError(err.message || 'Could not scan candidate resume.');
+    } finally {
+      setScanning(false);
+    }
+  };
+
   return (
     <div className="modal-overlay" onMouseDown={e => { if (e.target === e.currentTarget) onClose(); }}>
       <section 
@@ -126,12 +178,26 @@ export default function CandidateModal({
           {/* Top Metric Bar */}
           <div style={{display: 'flex', gap: 12, background: 'rgba(0,0,0,0.03)', padding: 12, borderRadius: 10, alignItems: 'center', justifyContent: 'space-between'}}>
             <div>
-              <span style={{fontSize: '0.74rem', color: 'var(--text-muted)', textTransform: 'uppercase', fontWeight: 700}}>Semantic Match Score</span>
+              <span style={{fontSize: '0.74rem', color: 'var(--text-muted)', textTransform: 'uppercase', fontWeight: 700}}>Skill Match Score</span>
               <div style={{display: 'flex', alignItems: 'center', gap: 6, marginTop: 2}}>
                 <span className="badge-match-score" style={{fontSize: '1rem', padding: '3px 10px'}}>
-                  {candidate.matchScore || 85}% Match
+                  {(!candidate.matchScore && !(candidate.matchDetails?.matchedSkills?.length) && !(candidate.matchDetails?.missingSkills?.length))
+                    ? 'Not scanned yet'
+                    : `${candidate.matchScore ?? 0}% Match`}
                 </span>
-                <span style={{fontSize: '0.78rem', color: '#10b981', fontWeight: 600}}>High Role Alignment</span>
+                {candidate.hasProfile === false && candidate.hasResume === false ? (
+                  <span style={{fontSize: '0.76rem', color: 'var(--text-muted)'}}>No resume yet</span>
+                ) : (
+                  <button
+                    type="button"
+                    className="btn-ghost-sm"
+                    onClick={handleScanResume}
+                    disabled={scanning}
+                    style={{fontSize: '0.76rem', padding: '4px 10px', display: 'inline-flex', alignItems: 'center', gap: 4}}
+                  >
+                    {scanning ? 'Scanning...' : 'Scan resume'}
+                  </button>
+                )}
               </div>
             </div>
 
@@ -142,6 +208,15 @@ export default function CandidateModal({
               </div>
             </div>
           </div>
+
+          {scanError && (
+            <div className="auth-alert error" style={{marginBottom: 0}}>{scanError}</div>
+          )}
+          {scanSummary && (
+            <div style={{fontSize: '0.8rem', color: 'var(--text-muted)', background: 'rgba(15, 23, 42, 0.4)', padding: '8px 12px', borderRadius: 8}}>
+              {scanSummary}
+            </div>
+          )}
 
           {/* Pipeline Stage Selector */}
           <div>
@@ -185,6 +260,63 @@ export default function CandidateModal({
                 </span>
               ))}
             </div>
+          </div>
+
+          {/* Profile and Resume */}
+          <div style={{border: '1px solid var(--border-subtle)', borderRadius: 10, padding: 12}}>
+            <div style={{display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 8}}>
+              <label className="form-label" style={{margin: 0}}>Profile and Resume</label>
+              {resumeInfo && (
+                <button
+                  type="button"
+                  className="btn-ghost-sm"
+                  onClick={handleDownloadResume}
+                  disabled={downloadingResume}
+                  style={{fontSize: '0.76rem', padding: '4px 10px'}}
+                >
+                  {downloadingResume ? 'Downloading...' : `Download resume (${resumeInfo.name})`}
+                </button>
+              )}
+            </div>
+
+            {profileLoading ? (
+              <p style={{fontSize: '0.8rem', color: 'var(--text-muted)', margin: 0}}>Loading profile...</p>
+            ) : !profileData ? (
+              <p style={{fontSize: '0.8rem', color: 'var(--text-muted)', margin: 0}}>
+                This candidate has not completed their profile yet.
+              </p>
+            ) : (
+              <div style={{display: 'flex', flexDirection: 'column', gap: 8, fontSize: '0.8rem'}}>
+                {(profileData.phone || profileData.location) && (
+                  <div style={{color: 'var(--text-muted)'}}>
+                    {[profileData.phone, profileData.location].filter(Boolean).join(' • ')}
+                  </div>
+                )}
+                {profileData.skills?.length > 0 && (
+                  <div style={{display: 'flex', flexWrap: 'wrap', gap: 6}}>
+                    {profileData.skills.map((skill, idx) => (
+                      <span key={idx} className="skill-chip-small">{skill}</span>
+                    ))}
+                  </div>
+                )}
+                {profileData.education?.length > 0 && (
+                  <div>
+                    <strong style={{color: 'var(--text-main)'}}>Education: </strong>
+                    <span style={{color: 'var(--text-muted)'}}>
+                      {profileData.education.map(e => [e.degree, e.school, e.year].filter(Boolean).join(' · ')).join(' | ')}
+                    </span>
+                  </div>
+                )}
+                {profileData.experience?.length > 0 && (
+                  <div>
+                    <strong style={{color: 'var(--text-main)'}}>Experience: </strong>
+                    <span style={{color: 'var(--text-muted)'}}>
+                      {profileData.experience.map(e => [e.title, e.company, e.period].filter(Boolean).join(' · ')).join(' | ')}
+                    </span>
+                  </div>
+                )}
+              </div>
+            )}
           </div>
 
           {/* Notes */}

@@ -5,6 +5,7 @@ import { IconEye, IconEyeOff } from './icons';
 
 export default function ResetPasswordPage() {
   const navigate = useNavigate();
+  const token = new URLSearchParams(window.location.search).get('token') || '';
   const [password, setPw]   = useState('');
   const [confirm, setConfirm] = useState('');
   const [showPw, setShowPw] = useState(false);
@@ -15,17 +16,36 @@ export default function ResetPasswordPage() {
   const handleReset = async (e) => {
     e.preventDefault();
     setError('');
+    if (!token) { setError('Reset link is invalid or has expired.'); return; }
     if (password.length < 6) { setError('Password must be at least 6 characters.'); return; }
     if (password !== confirm) { setError('Passwords do not match.'); return; }
     setLoading(true);
     try {
-      await authService.resetPassword(password);
+      await authService.resetPassword(token, password);
       setDone(true);
       setTimeout(() => navigate('/login'), 2500);
     } catch (err) {
       setError(err.message || 'Reset failed.');
     } finally { setLoading(false); }
   };
+
+  if (!token && !done) {
+    return (
+      <AuthLayout>
+        <div className="auth-glass-card">
+          <h2 className="auth-card-title">Reset Password</h2>
+          <div className="auth-red-line" />
+          <p className="auth-card-subtitle">Set a strong new password for your account</p>
+          <div className="auth-alert error" style={{marginTop:'12px'}}>
+            Reset link is missing or invalid. Please request a new password reset link.
+          </div>
+          <p className="auth-bottom-link" style={{marginTop:'20px'}}>
+            <Link to="/forgot-password">Request a new reset link</Link>
+          </p>
+        </div>
+      </AuthLayout>
+    );
+  }
 
   return (
     <div className="auth-card-wrapper">

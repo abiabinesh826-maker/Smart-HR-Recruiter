@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { IconSparkles, IconSend } from './icons';
+import { IconSend } from './icons';
 import { api } from '../utils/api';
 
 export default function EmailGeneratorView({ candidates, initialRecipient }) {
@@ -8,6 +8,8 @@ export default function EmailGeneratorView({ candidates, initialRecipient }) {
   const [customSubject, setCustomSubject] = useState('');
   const [emailBody, setEmailBody] = useState('');
   const [dispatched, setDispatched] = useState(false);
+  const [sendError, setSendError] = useState('');
+  const [sendSuccess, setSendSuccess] = useState('');
 
   const selectedCand = candidates.find(c => c.id === selectedCandId) || candidates[0];
 
@@ -57,22 +59,37 @@ export default function EmailGeneratorView({ candidates, initialRecipient }) {
 
   const handleSend = async (e) => {
     e.preventDefault();
-    if (!selectedCand?.email) {
-      alert('Candidate email is required.');
+    setSendError('');
+    setSendSuccess('');
+
+    const recipient = (selectedCand?.email || '').trim();
+    const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+    if (!recipient || !emailRegex.test(recipient)) {
+      setSendError('A valid recipient email address is required before sending.');
       return;
     }
+
+    const confirmed = window.confirm(`Send this email to ${recipient}?`);
+    if (!confirmed) return;
 
     setDispatched(true);
     try {
       await api.ai.sendEmail(
-        selectedCand.email,
+        recipient,
         customSubject,
         emailBody,
         selectedCand.id
       );
-      alert('Email successfully dispatched to candidate!');
+      setSendSuccess(`Email sent to ${recipient}.`);
+      api.history.create({
+        id: `hist-${Date.now()}`,
+        date: new Date().toISOString().slice(0, 10),
+        jobTitle: `Email sent to ${selectedCand?.name || recipient} - ${customSubject}`,
+        files: 1,
+        details: `To: ${recipient}`
+      });
     } catch (err) {
-      alert(err.message || 'Failed to send email.');
+      setSendError(err.message || 'Failed to send email.');
     } finally {
       setDispatched(false);
     }
@@ -144,7 +161,7 @@ export default function EmailGeneratorView({ candidates, initialRecipient }) {
 
             <div style={{background: 'rgba(2,132,199,0.05)', padding: '12px', borderRadius: 8, border: '1px solid rgba(2,132,199,0.2)'}}>
               <div style={{display: 'flex', alignItems: 'center', gap: 6, color: '#0284c7', fontWeight: 700, fontSize: '0.82rem', marginBottom: 4}}>
-                <IconSparkles size={14}/> Candidate Insights
+                Candidate Insights
               </div>
               <p style={{fontSize: '0.78rem', color: 'var(--text-muted)', margin: 0}}>
                 Top skills: {selectedCand?.matchDetails?.matchedSkills?.slice(0, 3).join(', ') || 'React, Node.js'}.
@@ -162,6 +179,8 @@ export default function EmailGeneratorView({ candidates, initialRecipient }) {
           </div>
 
           <form onSubmit={handleSend} style={{display: 'flex', flexDirection: 'column', gap: 12}}>
+            {sendError && <div className="auth-alert error" role="alert" style={{marginBottom: 0}}>{sendError}</div>}
+            {sendSuccess && <div className="auth-alert success" role="status" style={{marginBottom: 0}}>{sendSuccess}</div>}
             <div>
               <label className="form-label" style={{marginBottom: 4}}>Subject Line:</label>
               <input

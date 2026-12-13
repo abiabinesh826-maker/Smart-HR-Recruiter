@@ -1,5 +1,4 @@
 import React, { useState, useEffect } from 'react';
-import { IconSparkles } from './icons';
 import { api } from '../utils/api';
 
 const SAMPLE_QUESTION_BANKS = {
@@ -26,6 +25,8 @@ export default function InterviewKitView({ jobs, preselectedJobId }) {
   const [copiedIdx, setCopiedIdx] = useState(null);
   const [aiQuestions, setAiQuestions] = useState(null);
   const [isLoadingAi, setIsLoadingAi] = useState(false);
+  const [scorecardMsg, setScorecardMsg] = useState('');
+  const [scorecardError, setScorecardError] = useState('');
 
   const selectedJob = jobs.find(j => j.id === selectedJobId) || jobs[0];
 
@@ -80,6 +81,24 @@ export default function InterviewKitView({ jobs, preselectedJobId }) {
     }
   };
 
+  const handleSaveScorecard = async () => {
+    setScorecardMsg('');
+    setScorecardError('');
+    if (!notes.trim()) {
+      setScorecardError('Write some notes first');
+      return;
+    }
+    await api.history.create({
+      id: `hist-${Date.now()}`,
+      date: new Date().toISOString().slice(0, 10),
+      jobTitle: `${selectedJob?.title || 'Role'} (Scorecard)`,
+      files: 1,
+      details: notes.trim()
+    });
+    setScorecardMsg('Scorecard saved');
+    setTimeout(() => setScorecardMsg(''), 2500);
+  };
+
   return (
     <div className="view-container">
       <div className="view-header">
@@ -116,7 +135,7 @@ export default function InterviewKitView({ jobs, preselectedJobId }) {
       <div className="dash-hero" style={{marginBottom: 24}}>
         <div>
           <div className="dash-hero-tag">
-            <IconSparkles size={14}/> {isLoadingAi ? 'AI Generating Custom STAR Rubrics...' : 'STAR Interview Generator Active'}
+            {isLoadingAi ? 'Generating Custom STAR Rubrics...' : 'STAR Interview Generator Active'}
           </div>
           <h2 style={{fontSize: '1.25rem', fontWeight: 800, marginTop: 6}}>
             Structured Kit for {selectedJob?.title || 'Selected Role'}
@@ -179,9 +198,11 @@ export default function InterviewKitView({ jobs, preselectedJobId }) {
               onChange={e => setNotes(e.target.value)}
               style={{resize: 'vertical', width: '100%', fontFamily: 'inherit'}}
             />
-            <div style={{display: 'flex', gap: 8, justifyContent: 'flex-end'}}>
-              <button className="btn-ghost-sm" onClick={() => setNotes('')}>Clear</button>
-              <button className="btn-primary-sm" onClick={() => alert('Interview scorecard saved!')}>
+            <div style={{display: 'flex', gap: 8, justifyContent: 'flex-end', alignItems: 'center'}}>
+              {scorecardError && <span style={{fontSize: '0.8rem', color: '#fca5a5', marginRight: 'auto'}}>{scorecardError}</span>}
+              {scorecardMsg && <span style={{fontSize: '0.8rem', color: '#34d399', marginRight: 'auto'}}>{scorecardMsg}</span>}
+              <button className="btn-ghost-sm" onClick={() => { setNotes(''); setScorecardMsg(''); setScorecardError(''); }}>Clear</button>
+              <button className="btn-primary-sm" onClick={handleSaveScorecard}>
                 Save Scorecard
               </button>
             </div>

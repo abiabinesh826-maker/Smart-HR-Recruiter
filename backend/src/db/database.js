@@ -19,7 +19,17 @@ const DEFAULT_USERS = [
   {
     id: 'usr-admin-1',
     name: 'Karthik Raja',
-    email: 'karthik Raja@gmail.com',
+    email: 'admin@smarthr.io',
+    passwordHash: hashPassword('admin123'),
+    role: 'admin',
+    title: 'Lead Talent Partner & Admin',
+    avatar: 'K',
+    createdAt: new Date().toISOString()
+  },
+  {
+    id: 'usr-admin-2',
+    name: 'Karthik Raja',
+    email: 'karthik.raja@gmail.com',
     passwordHash: hashPassword('admin123'),
     role: 'admin',
     title: 'Lead Talent Partner & Admin',
@@ -28,6 +38,16 @@ const DEFAULT_USERS = [
   },
   {
     id: 'usr-candidate-1',
+    name: 'Priya Dharshini',
+    email: 'user@smarthr.io',
+    passwordHash: hashPassword('user123'),
+    role: 'user',
+    title: 'Senior Full Stack Candidate',
+    avatar: 'P',
+    createdAt: new Date().toISOString()
+  },
+  {
+    id: 'usr-candidate-2',
     name: 'Priya Dharshini',
     email: 'priya.dharshini@gmail.com',
     passwordHash: hashPassword('user123'),
@@ -330,7 +350,8 @@ class Database {
       ],
       candidateProfiles: [],
       interviewKits: DEFAULT_INTERVIEW_KITS,
-      history: []
+      history: [],
+      candidateProfiles: []
     };
 
     if (fs.existsSync(CONFIG.DB_FILE)) {
@@ -455,7 +476,8 @@ class Database {
         }
       ],
       interviewKits: DEFAULT_INTERVIEW_KITS,
-      history: []
+      history: [],
+      candidateProfiles: []
     };
     this.save();
   }
@@ -710,12 +732,13 @@ class Database {
   }
 
   createCandidate(candData) {
+    const { skipApplicantIncrement, ...restCandData } = candData;
     const newCand = {
       id: `cand-${Date.now()}`,
       stage: 'screen',
       appliedDate: new Date().toISOString().split('T')[0],
-      matchScore: candData.matchScore || 75,
-      ...candData
+      matchScore: restCandData.matchScore || 75,
+      ...restCandData
     };
     if (USE_SQLITE) {
       const minRow = this.sqlite.prepare('SELECT COALESCE(MIN(sortOrder), 0) AS minOrder FROM candidates').get();
@@ -724,13 +747,13 @@ class Database {
         INSERT INTO candidates (id, name, email, role, location, stage, targetJobId, matchScore, experience, education, notes, appliedDate, matchDetails, sortOrder)
         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
       `).run(newCand.id, newCand.name || '', newCand.email || '', newCand.role || '', newCand.location || '', newCand.stage, newCand.targetJobId || '', newCand.matchScore, newCand.experience || '', newCand.education || '', newCand.notes || '', newCand.appliedDate, JSON.stringify(newCand.matchDetails || {}), nextOrder);
-      if (newCand.targetJobId) {
+      if (newCand.targetJobId && !skipApplicantIncrement) {
         this.incrementJobApplicant(newCand.targetJobId);
       }
       return newCand;
     }
     this.data.candidates.unshift(newCand);
-    if (newCand.targetJobId) {
+    if (newCand.targetJobId && !skipApplicantIncrement) {
       this.incrementJobApplicant(newCand.targetJobId);
     }
     this.save();

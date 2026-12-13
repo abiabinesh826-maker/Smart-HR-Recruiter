@@ -22,7 +22,9 @@ export function checkToken(req, res, next) {
     .update(`${head}.${body}`)
     .digest('base64url');
 
-  if (sign !== expected) {
+  const signBuf = Buffer.from(sign, 'utf8');
+  const expectedBuf = Buffer.from(expected, 'utf8');
+  if (signBuf.length !== expectedBuf.length || !crypto.timingSafeEqual(signBuf, expectedBuf)) {
     return res.status(401).json({ error: 'Invalid token.' });
   }
 

@@ -1,5 +1,5 @@
-import React, { useEffect, useRef, useState } from 'react';
-import { IconCheckCircle, IconFileSearch, IconSparkles } from './icons';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { IconCheckCircle, IconFileSearch } from './icons';
 import { api } from '../utils/api';
 
 const SAMPLE_RESUME = `Meena Sundaram
@@ -12,14 +12,19 @@ const normalize = (value) => value.trim().toLowerCase();
 
 export default function ResumeScreenerView({
   jobs,
+  candidates = [],
   preselectedJobId,
   onAddCandidate,
   onAddCandidateToPipeline,
+  onUpdateCandidate,
   onNavigateTab,
   onNavigateToInterview,
   onNavigateToEmail
 }) {
-  const activeJobs = jobs.filter(job => job.status === 'Active');
+  const activeJobs = useMemo(
+    () => jobs.filter(job => job.status === 'Active'),
+    [jobs]
+  );
   const [selectedJobId, setSelectedJobId] = useState(() => {
     if (activeJobs.some(job => job.id === preselectedJobId)) return preselectedJobId;
     return activeJobs[0]?.id || '';
@@ -31,9 +36,15 @@ export default function ResumeScreenerView({
   const [error, setError] = useState('');
   const [fileName, setFileName] = useState('');
   const [addedToPipeline, setAddedToPipeline] = useState(false);
+  const [selectedExistingId, setSelectedExistingId] = useState('');
+  const [loadingExisting, setLoadingExisting] = useState(false);
   const fileInputRef = useRef(null);
   const selectedJob = activeJobs.find(job => job.id === selectedJobId);
   const selectedJobSkills = (selectedJob?.skillsRequired || []).filter(skill => skill.trim());
+  const jobCandidates = useMemo(
+    () => candidates.filter(c => c.targetJobId === selectedJobId),
+    [candidates, selectedJobId]
+  );
 
   useEffect(() => {
     if (activeJobs.some(job => job.id === preselectedJobId)) {
@@ -53,18 +64,37 @@ export default function ResumeScreenerView({
   const handleFileChange = async (event) => {
     const file = event.target.files?.[0];
     if (!file) return;
-    if (!file.name.toLowerCase().endsWith('.txt') && file.type !== 'text/plain') {
-      setError('Upload a plain text (.txt) resume. PDF and Word extraction is not supported yet.');
+    const lowerName = file.name.toLowerCase();
+    const isSupported = lowerName.endsWith('.txt') || lowerName.endsWith('.pdf') || lowerName.endsWith('.docx');
+    if (!isSupported) {
+      setError('Upload a PDF, DOCX, or TXT resume.');
       event.target.value = '';
       return;
     }
-    if (file.size > 2 * 1024 * 1024) {
-      setError('The text resume must be smaller than 2 MB.');
+    if (file.size > 5 * 1024 * 1024) {
+      setError('The resume file must be smaller than 5 MB.');
       event.target.value = '';
       return;
     }
+    setError('');
     try {
-      const text = await file.text();
+      let text = '';
+      if (lowerName.endsWith('.txt')) {
+        text = await file.text();
+      } else {
+        const dataUrl = await new Promise((resolve, reject) => {
+          const reader = new FileReader();
+          reader.onload = () => resolve(reader.result);
+          reader.onerror = () => reject(new Error('Could not read the selected file.'));
+          reader.readAsDataURL(file);
+        });
+        const extracted = await api.ai.extractResumeText({
+          name: file.name,
+          type: file.type,
+          data: dataUrl
+        });
+        text = extracted.text || '';
+      }
       handleResumeChange(text);
       setFileName(file.name);
       const extractedEmail = text.match(/[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}/i)?.[0];
@@ -75,7 +105,51 @@ export default function ResumeScreenerView({
       }
     } catch (readError) {
       console.error('Unable to read the selected resume:', readError);
-      setError('Could not read the selected file. Please try another plain text resume.');
+      setError(readError.message || 'Could not read the selected file. Please try another resume.');
+    }
+  };
+
+  const handleSelectExistingCandidate = async (candidateId) => {
+    setSelectedExistingId(candidateId);
+    setError('');
+    if (!candidateId) return;
+    const cand = jobCandidates.find(c => c.id === candidateId);
+    if (!cand) return;
+    setCandidateName(cand.name || '');
+    setCandidateEmail(cand.email || '');
+    setLoadingExisting(true);
+    try {
+      const result = await api.ai.screenCandidate(cand.id);
+      if (result.analysis) {
+        const aiResult = result.analysis;
+        setAnalysis({
+          id: cand.id,
+          name: aiResult.candidateName || cand.name,
+          email: aiResult.candidateEmail || cand.email,
+          role: selectedJob?.title || cand.role,
+          location: cand.location || 'Remote',
+          stage: cand.stage || 'screen',
+          targetJobId: selectedJobId,
+          matchScore: aiResult.matchScore,
+          experience: aiResult.experience || cand.experience || 'Not specified',
+          education: cand.education || '',
+          notes: cand.notes || '',
+          appliedDate: cand.appliedDate || new Date().toISOString().slice(0, 10),
+          matchDetails: {
+            matchedSkills: aiResult.matchedSkills || [],
+            missingSkills: aiResult.missingSkills || [],
+            summary: aiResult.summary || `${aiResult.scoreLabel}.`
+          }
+        });
+        setAddedToPipeline(true);
+      }
+      if (result.candidate && onUpdateCandidate) {
+        onUpdateCandidate(result.candidate);
+      }
+    } catch (err) {
+      setError(err.message || 'Could not screen the selected candidate.');
+    } finally {
+      setLoadingExisting(false);
     }
   };
 
@@ -233,6 +307,7 @@ export default function ResumeScreenerView({
             value={selectedJobId}
             onChange={event => {
               setSelectedJobId(event.target.value);
+              setSelectedExistingId('');
               setAnalysis(null);
               setAddedToPipeline(false);
             }}
@@ -240,6 +315,26 @@ export default function ResumeScreenerView({
             {!activeJobs.length && <option value="">No active jobs</option>}
             {activeJobs.map(job => <option key={job.id} value={job.id}>{job.title}</option>)}
           </select>
+
+          {selectedJob && (
+            <div className="form-group" style={{marginTop: 12}}>
+              <label htmlFor="screener-existing-cand">Screen an existing candidate</label>
+              <select
+                id="screener-existing-cand"
+                className="job-selector"
+                value={selectedExistingId}
+                disabled={loadingExisting}
+                onChange={event => handleSelectExistingCandidate(event.target.value)}
+              >
+                <option value="">
+                  {jobCandidates.length ? 'Select a candidate for this job...' : 'No candidates applied for this job yet'}
+                </option>
+                {jobCandidates.map(c => (
+                  <option key={c.id} value={c.id}>{c.name} ({c.email || 'no email'})</option>
+                ))}
+              </select>
+            </div>
+          )}
 
           {selectedJob && (
             <div className="job-required-skills-pill">
@@ -309,17 +404,17 @@ export default function ResumeScreenerView({
               <input
                 ref={fileInputRef}
                 type="file"
-                accept=".txt,text/plain"
+                accept=".pdf,.docx,.txt,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document,text/plain"
                 hidden
                 onChange={handleFileChange}
               />
               <button type="button" className="btn-file-upload" onClick={() => fileInputRef.current?.click()}>
-                <IconFileSearch size={16} /> Upload .txt
+                <IconFileSearch size={16} /> Upload resume
               </button>
               {fileName && <span className="exp-hint"> {fileName}</span>}
             </div>
             <button type="submit" className="btn-primary-action" disabled={!selectedJob}>
-              <IconSparkles size={16} /> Screen resume
+              Screen resume
             </button>
           </div>
           {error && <p className="form-error" role="alert">{error}</p>}
@@ -364,7 +459,7 @@ export default function ResumeScreenerView({
               </div>
 
               <div className="ai-narrative-block">
-                <h3 className="narrative-title"><IconSparkles size={15} /> Screening note</h3>
+                <h3 className="narrative-title">Screening note</h3>
                 <p className="narrative-p">{analysis.matchDetails.summary}</p>
                 <p className="res-sub">This is a simple keyword comparison, not an AI evaluation. Review the full resume before making hiring decisions.</p>
               </div>
