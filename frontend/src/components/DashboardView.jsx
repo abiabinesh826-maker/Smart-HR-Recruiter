@@ -1,6 +1,6 @@
 import React from 'react';
 import {
-  IconBriefcase, IconUsers, IconAward, IconSparkles,
+  IconBriefcase, IconUsers, IconAward,
   IconCheckCircle, IconClock, IconChevronRight
 } from './icons';
 
@@ -17,7 +17,7 @@ export default function DashboardView({ jobs, candidates, onSelectCandidate, onN
      
       <div className="dash-hero">
         <div>
-          <div className="dash-hero-tag"><IconSparkles size={13}/> AI-Driven Talent Intelligence</div>
+          <div className="dash-hero-tag">AI-Driven Talent Intelligence</div>
           <h1 className="dash-hero-title">Welcome back, Talent Partner</h1>
           <p className="dash-hero-sub">
             AI engine processed <strong>{total} candidates</strong> across <strong>{activeJobs.length} active roles</strong>.
@@ -26,7 +26,7 @@ export default function DashboardView({ jobs, candidates, onSelectCandidate, onN
         </div>
         <div className="dash-hero-actions">
           <button className="dash-btn-primary" onClick={onOpenQuickAdd}>
-            <IconSparkles size={15}/> Screen Resume
+            Screen Resume
           </button>
           <button className="dash-btn-secondary" onClick={() => onNavigateTab('copilot')}>
             Chat with Copilot

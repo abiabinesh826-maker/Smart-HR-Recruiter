@@ -5,7 +5,7 @@ import { api } from '../utils/api';
 import CandidateProfile from './CandidateProfile';
 import {
   IconAiMaskLogo, IconBriefcase, IconCheckCircle, IconClock,
-  IconLogOut, IconPlus, IconSparkles
+  IconLogOut, IconPlus
 } from './icons';
 
 const CANDIDATE_NAV = [
@@ -21,9 +21,13 @@ export default function UserDashboard({ jobs }) {
   const navigate = useNavigate();
   const location = useLocation();
   const currentUser = authService.getCurrentUser('user');
+  const isRecruiterPreview = ['admin', 'recruiter'].includes(
+    String(currentUser?.dbRole || currentUser?.role || '').toLowerCase()
+  );
   const [applications, setApplications] = useState([]);
   const [applicationsLoading, setApplicationsLoading] = useState(true);
   const [applyingJobId, setApplyingJobId] = useState('');
+  const [switchingBack, setSwitchingBack] = useState(false);
   const [error, setError] = useState('');
   const [menuOpen, setMenuOpen] = useState(false);
   const menuRef = useRef(null);
@@ -91,6 +95,19 @@ export default function UserDashboard({ jobs }) {
     navigate('/');
   };
 
+  const handleBackToRecruiter = async () => {
+    setError('');
+    setSwitchingBack(true);
+    try {
+      await authService.switchRole('admin', 'user');
+      navigate('/admin/dashboard');
+    } catch (switchErr) {
+      setError(switchErr.message || 'Unable to switch back to Recruiter Portal.');
+    } finally {
+      setSwitchingBack(false);
+    }
+  };
+
   const renderJob = (job) => (
     <article className="user-job-card" key={job.id}>
       <div className="user-job-header">
@@ -109,7 +126,8 @@ export default function UserDashboard({ jobs }) {
         <span className="exp-hint">{job.experience || 'Experience varies'}</span>
         <button
           className="btn-quick-apply"
-          disabled={applyingJobId === job.id}
+          disabled={isRecruiterPreview || applyingJobId === job.id}
+          title={isRecruiterPreview ? 'Not available in preview mode' : ''}
           onClick={() => handleApply(job.id)}
         >
           <IconPlus size={14} /> {applyingJobId === job.id ? 'Applying...' : 'Apply'}
@@ -151,6 +169,19 @@ export default function UserDashboard({ jobs }) {
 
   return (
     <div className="candidate-app-root">
+      {isRecruiterPreview && (
+        <div className="preview-mode-banner" role="status">
+          <span>Preview mode: you are viewing the candidate portal as a recruiter.</span>
+          <button
+            type="button"
+            className="btn-preview-back"
+            disabled={switchingBack}
+            onClick={handleBackToRecruiter}
+          >
+            {switchingBack ? 'Switching...' : 'Back to Recruiter Portal'}
+          </button>
+        </div>
+      )}
       <header className="user-dash-header">
         <div className="user-brand-logo">
           <IconAiMaskLogo size={36} />
@@ -252,7 +283,9 @@ export default function UserDashboard({ jobs }) {
               <div className="candidate-account-details">
                 <strong>{currentUser?.name}</strong>
                 <span>{currentUser?.email}</span>
-                <span>Account type: Candidate</span>
+                <span>
+                  Account type: {isRecruiterPreview ? 'Recruiter (previewing candidate view)' : 'Candidate'}
+                </span>
               </div>
               <button className="btn-portal-logout" onClick={handleLogout}>
                 <IconLogOut size={15} /> Log out
@@ -301,7 +334,7 @@ export default function UserDashboard({ jobs }) {
           {section === '/user/dashboard' && (
             <>
               <section className="user-hero-card">
-                <div className="hero-pill"><IconSparkles size={14} /> Candidate dashboard</div>
+                <div className="hero-pill">Candidate dashboard</div>
                 <div className="user-hero-text">
                   <h1>Welcome{currentUser?.name ? `, ${currentUser.name}` : ''}</h1>
                   <p>Track applications, manage your profile, and discover open roles.</p>

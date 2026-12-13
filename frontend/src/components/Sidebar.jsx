@@ -1,7 +1,7 @@
 import React from 'react';
 import {
   IconDashboard, IconBriefcase, IconUsers, IconFileSearch,
-  IconBookOpen, IconMail, IconBot, IconTrendingUp, IconSparkles, IconClock
+  IconBookOpen, IconMail, IconBot, IconTrendingUp, IconClock
 } from './icons';
 
 const NAV_ITEMS = [
@@ -33,7 +33,6 @@ export default function Sidebar({ activeTab, setActiveTab, counts = {} }) {
             >
               <span className="sidebar-icon"><Icon size={17}/></span>
               <span className="sidebar-label">{item.label}</span>
-              {item.isAi && <span className="sidebar-ai-tag">AI</span>}
               {count != null && <span className="sidebar-count">{count}</span>}
             </button>
           );
@@ -42,7 +41,6 @@ export default function Sidebar({ activeTab, setActiveTab, counts = {} }) {
 
       <div className="sidebar-footer-card">
         <div className="sfc-header">
-          <IconSparkles size={15} color="#a78bfa"/>
           <span>Smart ATS Active</span>
         </div>
         <p className="sfc-desc">Skill matching, skills gap detection & structured scoring.</p>

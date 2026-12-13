@@ -358,6 +358,7 @@ export const authService = {
     const updatedUser = {
       ...user,
       role: newRole,
+      dbRole: user.dbRole || userRole,
       title: newRole === 'admin' ? 'Lead Talent Partner & Admin' : 'Senior Candidate'
     };
     const newToken = generateMockJwt(updatedUser);

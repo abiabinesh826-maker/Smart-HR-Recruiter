@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { IconBot, IconSend, IconSparkles } from './icons';
+import { IconSend } from './icons';
 import { api } from '../utils/api';
 
 // Render **bold**, line breaks, and numbered lines safely into React elements
@@ -98,12 +98,11 @@ export default function RecruiterCopilot({ candidates, jobs, onSelectCandidate }
         </div>
       </div>
 
-      <div className="user-sections-grid" style={{gridTemplateColumns: '1.8fr 1fr'}}>
+      <div className="copilot-grid">
         {/* Chat Window */}
-        <div className="user-section-panel" style={{height: 540, display: 'flex', flexDirection: 'column'}}>
+        <div className="user-section-panel copilot-chat-panel" style={{height: 540, display: 'flex', flexDirection: 'column'}}>
           <div className="section-title-row">
             <div style={{display: 'flex', alignItems: 'center', gap: 8}}>
-              <IconBot size={20} color="#0284c7"/>
               <h2>SmartHR Copilot Assistant</h2>
             </div>
             <span className="badge-class" style={{background: 'rgba(16, 185, 129, 0.15)', color: '#34d399', borderColor: 'rgba(16, 185, 129, 0.35)'}}>Active</span>
@@ -120,9 +119,7 @@ export default function RecruiterCopilot({ candidates, jobs, onSelectCandidate }
                 }}
               >
                 {m.sender === 'ai' && (
-                  <div style={{width: 32, height: 32, borderRadius: '50%', background: '#0284c7', display: 'flex', alignItems: 'center', justifyContent: 'center', color: '#fff', flexShrink: 0}}>
-                    <IconSparkles size={16}/>
-                  </div>
+                  <div className="copilot-bot-avatar">C</div>
                 )}
                 <div 
                   style={{
@@ -143,7 +140,7 @@ export default function RecruiterCopilot({ candidates, jobs, onSelectCandidate }
             ))}
             {isTyping && (
               <div style={{display: 'flex', alignItems: 'center', gap: 6, color: 'var(--text-muted)', fontSize: '0.8rem'}}>
-                <IconSparkles size={14}/> Copilot is formulating insights...
+                Copilot is formulating insights...
               </div>
             )}
           </div>
@@ -183,29 +180,32 @@ export default function RecruiterCopilot({ candidates, jobs, onSelectCandidate }
         </div>
 
         {/* Right Sidebar: Context Candidates */}
-        <div className="user-section-panel" style={{height: 540, overflowY: 'auto'}}>
+        <div className="user-section-panel copilot-context-panel" style={{height: 540}}>
           <div className="section-title-row">
             <h2>Candidate Pool Context</h2>
             <span className="badge-count">{candidates.length} Profiles</span>
           </div>
 
           <p style={{fontSize: '0.78rem', color: 'var(--text-muted)'}}>
-            Click any candidate to inspect their AI match profile or view their application details.
+            Click any candidate to inspect their match profile or view their application details.
           </p>
 
-          <div style={{display: 'flex', flexDirection: 'column', gap: 8, marginTop: 10}}>
+          <div className="copilot-context-list">
             {candidates.map(c => (
               <div 
                 key={c.id} 
-                className="applied-card" 
-                style={{cursor: 'pointer', padding: 12}}
+                className="applied-card copilot-context-card" 
                 onClick={() => onSelectCandidate && onSelectCandidate(c)}
               >
-                <div style={{display: 'flex', justifyContent: 'space-between', alignItems: 'center'}}>
-                  <strong style={{fontSize: '0.88rem'}}>{c.name}</strong>
-                  <span className="badge-match-score" style={{fontSize: '0.75rem'}}>{c.matchScore}% Match</span>
+                <div className="copilot-context-row">
+                  <strong className="copilot-context-name">{c.name}</strong>
+                  <span className="badge-match-score copilot-match-pill">
+                    {(!c.matchScore && !(c.matchDetails?.matchedSkills?.length) && !(c.matchDetails?.missingSkills?.length))
+                      ? 'Not scanned yet'
+                      : `${c.matchScore ?? 0}% Match`}
+                  </span>
                 </div>
-                <div style={{fontSize: '0.76rem', color: 'var(--text-muted)', marginTop: 2}}>
+                <div className="copilot-context-meta">
                   {c.role} • {c.location}
                 </div>
               </div>

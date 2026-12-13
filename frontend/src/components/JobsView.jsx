@@ -1,11 +1,8 @@
-import React, { useState, useEffect } from 'react';
-import { IconPlus, IconTrash, IconFileSearch, IconSparkles } from './icons';
-import { INITIAL_JOBS } from '../data/mockData';
+import React, { useState } from 'react';
+import { IconPlus, IconTrash, IconFileSearch } from './icons';
 import { api, apiFetch } from '../utils/api';
 
-export default function JobsView({ candidates = [], onAddJob, onDeleteJob, onSelectJobForScreening, onUpdateCandidate }) {
-  const [jobs, setJobs] = useState([]);
-  const [loading, setLoading] = useState(true);
+export default function JobsView({ jobs = [], candidates = [], onAddJob, onDeleteJob, onSelectJobForScreening, onUpdateCandidate }) {
   const [error, setError] = useState('');
   const [showAdd, setShowAdd] = useState(false);
   const [submitting, setSubmitting] = useState(false);
@@ -22,38 +19,6 @@ export default function JobsView({ candidates = [], onAddJob, onDeleteJob, onSel
     skillsRequired: ''
   });
 
-  
-  const loadJobs = async () => {
-    setLoading(true);
-    setError('');
-    try {
-      const res = await apiFetch('/jobs');
-      if (!res.ok) {
-        throw new Error('Failed to load jobs');
-      }
-      const data = await res.json();
-      const jobList = Array.isArray(data.jobs) ? data.jobs : [];
-      setJobs(jobList);
-      localStorage.setItem('smarthr_jobs', JSON.stringify(jobList));
-    } catch {
-      setError('Could not connect to server. Showing saved jobs.');
-      
-      const saved = localStorage.getItem('smarthr_jobs');
-      if (saved) {
-        setJobs(JSON.parse(saved));
-      } else {
-        setJobs(INITIAL_JOBS);
-      }
-    } finally {
-      setLoading(false);
-    }
-  };
-
-  useEffect(() => {
-    loadJobs();
-  }, []);
-
-  
   const handleAdd = async (e) => {
     e.preventDefault();
     setSubmitting(true);
@@ -80,10 +45,6 @@ export default function JobsView({ candidates = [], onAddJob, onDeleteJob, onSel
       const data = await res.json();
       const savedJob = data.job;
 
-      const updated = [savedJob, ...jobs];
-      setJobs(updated);
-      localStorage.setItem('smarthr_jobs', JSON.stringify(updated));
-
       if (onAddJob) onAddJob(savedJob);
 
       setForm({ title: '', department: '', location: '', salaryRange: '', experience: '', skillsRequired: '' });
@@ -97,9 +58,6 @@ export default function JobsView({ candidates = [], onAddJob, onDeleteJob, onSel
         applicants: 0,
         status: 'Active'
       };
-      const updated = [fallbackJob, ...jobs];
-      setJobs(updated);
-      localStorage.setItem('smarthr_jobs', JSON.stringify(updated));
 
       if (onAddJob) onAddJob(fallbackJob);
 
@@ -123,10 +81,6 @@ export default function JobsView({ candidates = [], onAddJob, onDeleteJob, onSel
     } catch {
       console.log('Server delete failed, deleting locally');
     }
-
-    const updated = jobs.filter(j => j.id !== id);
-    setJobs(updated);
-    localStorage.setItem('smarthr_jobs', JSON.stringify(updated));
 
     if (onDeleteJob) onDeleteJob(id);
   };
@@ -193,11 +147,6 @@ export default function JobsView({ candidates = [], onAddJob, onDeleteJob, onSel
         </form>
       )}
 
-      {loading && (
-        <p style={{ color: 'var(--text-muted)', padding: '20px 0' }}>Loading jobs...</p>
-      )}
-
-      {!loading && (
         <div className="jobs-grid">
           {jobs.map(job => (
             <div className="job-card" key={job.id}>
@@ -245,24 +194,30 @@ export default function JobsView({ candidates = [], onAddJob, onDeleteJob, onSel
                     {jobCandidates.map(cand => {
                       const scanRes = scanResults[cand.id];
                       const scanErr = scanErrors[cand.id];
+                      const noResumeYet = cand.hasProfile === false && cand.hasResume === false;
+                      const isNotScanned = !cand.matchScore && !(cand.matchDetails?.matchedSkills?.length) && !(cand.matchDetails?.missingSkills?.length);
                       return (
                         <div key={cand.id} style={{background: 'rgba(15, 23, 42, 0.45)', border: '1px solid var(--border-subtle)', borderRadius: 8, padding: '8px 10px'}}>
                           <div style={{display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8}}>
                             <div style={{minWidth: 0}}>
                               <div style={{fontSize: '0.84rem', fontWeight: 700, color: 'var(--text-main)'}}>{cand.name}</div>
                               <div style={{fontSize: '0.74rem', color: 'var(--text-muted)'}}>
-                                {cand.matchScore ?? 0}% match • {(cand.stage || 'applied').replace('_', ' ')}
+                                {isNotScanned ? 'Not scanned yet' : `${cand.matchScore ?? 0}% match`} • {(cand.stage || 'applied').replace('_', ' ')}
                               </div>
                             </div>
-                            <button
-                              type="button"
-                              className="btn-ghost-sm"
-                              disabled={scanningId === cand.id}
-                              onClick={() => handleScanCandidate(cand.id)}
-                              style={{fontSize: '0.74rem', padding: '4px 8px', display: 'inline-flex', alignItems: 'center', gap: 4, flexShrink: 0}}
-                            >
-                              <IconSparkles size={12}/> {scanningId === cand.id ? 'Scanning...' : 'Scan resume'}
-                            </button>
+                            {noResumeYet ? (
+                              <span style={{fontSize: '0.74rem', color: 'var(--text-muted)', flexShrink: 0}}>No resume yet</span>
+                            ) : (
+                              <button
+                                type="button"
+                                className="btn-ghost-sm"
+                                disabled={scanningId === cand.id}
+                                onClick={() => handleScanCandidate(cand.id)}
+                                style={{fontSize: '0.74rem', padding: '4px 8px', display: 'inline-flex', alignItems: 'center', gap: 4, flexShrink: 0}}
+                              >
+                                {scanningId === cand.id ? 'Scanning...' : 'Scan resume'}
+                              </button>
+                            )}
                           </div>
                           {scanErr && (
                             <div style={{fontSize: '0.74rem', color: '#fca5a5', marginTop: 4}}>{scanErr}</div>
@@ -283,7 +238,6 @@ export default function JobsView({ candidates = [], onAddJob, onDeleteJob, onSel
             </div>
           ))}
         </div>
-      )}
     </div>
   );
 }

@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { IconSparkles, IconSend } from './icons';
+import { IconSend } from './icons';
 import { api } from '../utils/api';
 
 export default function EmailGeneratorView({ candidates, initialRecipient }) {
@@ -161,7 +161,7 @@ export default function EmailGeneratorView({ candidates, initialRecipient }) {
 
             <div style={{background: 'rgba(2,132,199,0.05)', padding: '12px', borderRadius: 8, border: '1px solid rgba(2,132,199,0.2)'}}>
               <div style={{display: 'flex', alignItems: 'center', gap: 6, color: '#0284c7', fontWeight: 700, fontSize: '0.82rem', marginBottom: 4}}>
-                <IconSparkles size={14}/> Candidate Insights
+                Candidate Insights
               </div>
               <p style={{fontSize: '0.78rem', color: 'var(--text-muted)', margin: 0}}>
                 Top skills: {selectedCand?.matchDetails?.matchedSkills?.slice(0, 3).join(', ') || 'React, Node.js'}.

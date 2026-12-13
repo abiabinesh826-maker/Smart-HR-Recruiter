@@ -17,6 +17,14 @@ router.get('/my', requireRole('user', 'candidate'), (req, res) => {
 // POST /api/applications/apply - Candidate applies to a job
 router.post('/apply', requireRole('user', 'candidate'), (req, res) => {
   try {
+    const user = db.findUserById(req.user.id);
+    const dbRole = String(user?.role || '').toLowerCase();
+    if (dbRole === 'admin' || dbRole === 'recruiter') {
+      return res.status(403).json({
+        error: 'Recruiter accounts cannot apply to jobs. Use a separate candidate account.'
+      });
+    }
+
     const { jobId } = req.body;
     if (!jobId) {
       return res.status(400).json({ error: 'Job ID is required.' });
@@ -36,7 +44,6 @@ router.post('/apply', requireRole('user', 'candidate'), (req, res) => {
       return res.status(409).json({ error: 'You have already applied to this job.' });
     }
 
-    const user = db.findUserById(req.user.id);
     const application = db.createApplication(req.user.id, jobId);
 
     const existingCand = db.getCandidates()
@@ -74,6 +81,7 @@ router.post('/apply', requireRole('user', 'candidate'), (req, res) => {
         experience: 'Applied via Candidate Portal',
         education: '',
         notes: 'Submitted application from self-service portal.',
+        skipApplicantIncrement: true,
         matchDetails: {
           matchedSkills,
           missingSkills,

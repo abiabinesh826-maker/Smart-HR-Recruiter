@@ -6,6 +6,27 @@ const router = express.Router();
 router.use(requireRole('admin', 'recruiter'));
 
 
+function attachProfileFlags(candidate) {
+  if (!candidate) return candidate;
+  const user = candidate.email ? db.findUserByEmail(candidate.email) : null;
+  if (!user) {
+    return { ...candidate, hasProfile: false, hasResume: false };
+  }
+  const saved = db.getCandidateProfile(user.id);
+  const p = saved?.profile || {};
+  const hasProfile = Boolean(
+    p.name ||
+    p.phone ||
+    p.location ||
+    (Array.isArray(p.skills) && p.skills.length > 0) ||
+    (Array.isArray(p.education) && p.education.length > 0) ||
+    (Array.isArray(p.experience) && p.experience.length > 0)
+  );
+  const hasResume = Boolean(saved?.resume?.data);
+  return { ...candidate, hasProfile, hasResume };
+}
+
+
 router.get('/', (req, res) => {
   try {
     const { jobId, stage } = req.query;
@@ -18,7 +39,7 @@ router.get('/', (req, res) => {
       candidates = candidates.filter(c => c.stage === stage);
     }
 
-    return res.json({ success: true, candidates });
+    return res.json({ success: true, candidates: candidates.map(attachProfileFlags) });
   } catch (err) {
     console.error('Fetch candidates error:', err);
     return res.status(500).json({ error: 'Failed to retrieve candidates.' });
@@ -105,7 +126,7 @@ router.get('/:id', (req, res) => {
   if (!candidate) {
     return res.status(404).json({ error: 'Candidate not found.' });
   }
-  return res.json({ success: true, candidate });
+  return res.json({ success: true, candidate: attachProfileFlags(candidate) });
 });
 
 

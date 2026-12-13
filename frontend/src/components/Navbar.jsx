@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useRef } from 'react';
 import {
-  IconSparkles, IconSearch, IconUsers, IconBriefcase,
+  IconSearch, IconUsers, IconBriefcase,
   IconAiMaskLogo, IconLogOut
 } from './icons';
 
@@ -61,14 +61,14 @@ export default function Navbar({ searchTerm, setSearchTerm, candidatesCount, job
           <span><IconUsers size={13}/> <strong>{candidatesCount}</strong> Candidates</span>
         </div>
 
-        <button className="admin-btn-screen" onClick={onOpenQuickAdd}>
-          <IconSparkles size={15}/>
-          <span>Screen Resume</span>
-        </button>
-
         {onSwitchToUser && (
-          <button className="admin-btn-portal" onClick={onSwitchToUser} title="Candidate Portal">
-            👤 Candidate
+          <button
+            className="admin-btn-portal"
+            onClick={onSwitchToUser}
+            title="Preview Candidate Portal"
+            style={{ whiteSpace: 'nowrap' }}
+          >
+            Preview Candidate Portal
           </button>
         )}
 

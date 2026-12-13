@@ -247,6 +247,7 @@ router.post('/switch-role', checkToken, (req, res) => {
     name: user.name,
     email: user.email,
     role: newRole,
+    dbRole: user.role,
     title: newRole === 'admin' ? 'Lead Talent Partner & Admin' : 'Senior Candidate',
     avatar: user.avatar || user.name.charAt(0).toUpperCase()
   };

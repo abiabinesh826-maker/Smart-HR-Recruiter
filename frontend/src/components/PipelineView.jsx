@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { IconMail, IconMapPin, IconSparkles } from './icons';
+import { IconMail, IconMapPin } from './icons';
 import { INITIAL_CANDIDATES } from '../data/mockData';
 import { api, apiFetch } from '../utils/api';
 
@@ -231,7 +231,11 @@ export default function PipelineView({
                           </div>
                         </div>
                         <div className="candidate-tags-row">
-                          <span className={`score-badge ${scoreClass}`}>{score}% match</span>
+                          {score === 0 && !skills.length && !(candidate.matchDetails?.missingSkills?.length) ? (
+                            <span className="score-badge score-low">Not scanned yet</span>
+                          ) : (
+                            <span className={`score-badge ${scoreClass}`}>{score}% match</span>
+                          )}
                           {candidate.appliedDate && <span className="candidate-date">{candidate.appliedDate}</span>}
                         </div>
                         {candidate.location && (
@@ -258,16 +262,20 @@ export default function PipelineView({
                               <option key={option.id} value={option.id}>{option.label}</option>
                             ))}
                           </select>
-                          <button
-                            className="btn-card-email"
-                            type="button"
-                            aria-label={`Scan resume for ${candidate.name || 'candidate'}`}
-                            title="Scan resume"
-                            disabled={scanningId === candidate.id}
-                            onClick={() => handleScanCandidate(candidate.id)}
-                          >
-                            {scanningId === candidate.id ? '...' : <IconSparkles size={14} />}
-                          </button>
+                          {candidate.hasProfile === false && candidate.hasResume === false ? (
+                            <span style={{fontSize: '0.72rem', color: 'var(--text-muted)', whiteSpace: 'nowrap'}}>No resume yet</span>
+                          ) : (
+                            <button
+                              className="btn-card-email"
+                              type="button"
+                              aria-label={`Scan resume for ${candidate.name || 'candidate'}`}
+                              title="Scan resume"
+                              disabled={scanningId === candidate.id}
+                              onClick={() => handleScanCandidate(candidate.id)}
+                            >
+                              {scanningId === candidate.id ? '...' : 'Scan'}
+                            </button>
+                          )}
                           <button
                             className="btn-card-email"
                             type="button"

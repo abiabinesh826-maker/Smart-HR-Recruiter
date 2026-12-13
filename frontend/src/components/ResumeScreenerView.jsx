@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { IconCheckCircle, IconFileSearch, IconSparkles } from './icons';
+import { IconCheckCircle, IconFileSearch } from './icons';
 import { api } from '../utils/api';
 
 const SAMPLE_RESUME = `Meena Sundaram
@@ -414,7 +414,7 @@ export default function ResumeScreenerView({
               {fileName && <span className="exp-hint"> {fileName}</span>}
             </div>
             <button type="submit" className="btn-primary-action" disabled={!selectedJob}>
-              <IconSparkles size={16} /> Screen resume
+              Screen resume
             </button>
           </div>
           {error && <p className="form-error" role="alert">{error}</p>}
@@ -459,7 +459,7 @@ export default function ResumeScreenerView({
               </div>
 
               <div className="ai-narrative-block">
-                <h3 className="narrative-title"><IconSparkles size={15} /> Screening note</h3>
+                <h3 className="narrative-title">Screening note</h3>
                 <p className="narrative-p">{analysis.matchDetails.summary}</p>
                 <p className="res-sub">This is a simple keyword comparison, not an AI evaluation. Review the full resume before making hiring decisions.</p>
               </div>

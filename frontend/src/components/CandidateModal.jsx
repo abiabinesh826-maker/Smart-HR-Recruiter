@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { IconX, IconMail, IconSparkles } from './icons';
+import { IconX, IconMail } from './icons';
 import { api, apiFetch } from '../utils/api';
 
 export default function CandidateModal({
@@ -181,17 +181,23 @@ export default function CandidateModal({
               <span style={{fontSize: '0.74rem', color: 'var(--text-muted)', textTransform: 'uppercase', fontWeight: 700}}>Skill Match Score</span>
               <div style={{display: 'flex', alignItems: 'center', gap: 6, marginTop: 2}}>
                 <span className="badge-match-score" style={{fontSize: '1rem', padding: '3px 10px'}}>
-                  {candidate.matchScore ?? 0}% Match
+                  {(!candidate.matchScore && !(candidate.matchDetails?.matchedSkills?.length) && !(candidate.matchDetails?.missingSkills?.length))
+                    ? 'Not scanned yet'
+                    : `${candidate.matchScore ?? 0}% Match`}
                 </span>
-                <button
-                  type="button"
-                  className="btn-ghost-sm"
-                  onClick={handleScanResume}
-                  disabled={scanning}
-                  style={{fontSize: '0.76rem', padding: '4px 10px', display: 'inline-flex', alignItems: 'center', gap: 4}}
-                >
-                  <IconSparkles size={13}/> {scanning ? 'Scanning...' : 'Scan resume'}
-                </button>
+                {candidate.hasProfile === false && candidate.hasResume === false ? (
+                  <span style={{fontSize: '0.76rem', color: 'var(--text-muted)'}}>No resume yet</span>
+                ) : (
+                  <button
+                    type="button"
+                    className="btn-ghost-sm"
+                    onClick={handleScanResume}
+                    disabled={scanning}
+                    style={{fontSize: '0.76rem', padding: '4px 10px', display: 'inline-flex', alignItems: 'center', gap: 4}}
+                  >
+                    {scanning ? 'Scanning...' : 'Scan resume'}
+                  </button>
+                )}
               </div>
             </div>
 
